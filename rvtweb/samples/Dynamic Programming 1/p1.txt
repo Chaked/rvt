@@ -1,0 +1,11 @@
+// this is equivalent
+
+int f(int n,int m){
+   if (n < 0 || m < 0) return 0;
+   if (n == 0 || m == 0) return 1;
+   return f(n-1,m) + f(n,m-1);
+}
+int main(){
+    int n,m;
+    return f(n,m);
+}

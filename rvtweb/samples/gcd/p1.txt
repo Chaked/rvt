@@ -1,19 +1,15 @@
-void  swap(short  *a, short  *b){
- short  tmp = *a;
- *a = *b;
- *b = tmp;
+int gcd1 ( int a , int b )
+{ 
+  	int g ;
+	if ( !b ) g = a ;
+	else {
+		a = a%b ;
+		g = gcd1(b,a) ;
+    }
+	return g ;
 }
 
-short  gcd(short  a, short  b){
- while (a != 0){
-  b = b%a;
-  swap(&a,&b);  
- }
- return b;
-}
-
-short  main(){
- short  a, b;
- gcd(a,b);
- return 0;
+int main(){
+  int x,y;
+  return gcd1(x,y);
 }

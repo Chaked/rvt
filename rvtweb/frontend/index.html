@@ -56,7 +56,7 @@
                   <a class="navbar-brand" href="#">RVT</a>
                   <ul class="nav navbar-nav">
                       <li><a href="#" data-toggle="modal" data-target="#contactModal">Contact</a></li>
-                      <li><a href="https://github.com/smaorus/rvt" target="_blank">Source</a></li>
+                      <li><a href="https://github.com/Chaked/rvt" target="_blank">Source</a></li>
                   </ul>
               </div>
           </div>
@@ -74,7 +74,7 @@
                       <h4 class="modal-title" id="myModalLabel">Contact</h4>
                   </div>
                   <div class="modal-body">
-                      For any questions: <a href="mailto:smaorus@gmail.com?Subject=RVT issue">smaorus@gmail.com</a>
+                      For any questions: <a href="mailto:S.R.J.Saydoff@gmail.com?Subject=RVT issue">S.R.J.Saydoff@gmail.com</a>
                       or <a href="mailto:ofers@ie.technion.ac.il?Subject=RVT issue">ofers@ie.technion.ac.il</a>.
                   </div>
               </div>
@@ -190,7 +190,9 @@
               </button>
           </p>
           <div class="collapse" id="collapseFile">
-              <div  class="card card-body"><textarea id="rv-file" class="form-control"></textarea></div>
+              
+              <p style="color:grey;font-style: oblique;">If the box below is blank, click on it and the code will appear.</p>
+              <div class="card card-body"><textarea id="rv-file" class="form-control"></textarea></div>
 
           </div>
       </div>
@@ -340,7 +342,7 @@
           socket.on('reconnecting', function () {
           console.log('reconnecting');
           //$('#ok').hide();
-          $('#error').text("RVT seems unavailable, please contact smaorus@gmail.com for help.");
+          $('#error').text("RVT seems unavailable, please contact S.R.J.Saydoff@gmail.com for help.");
           $('#error').show();
           connectionProblems=true;
           freezeScreen();
