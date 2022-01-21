@@ -1,8 +1,8 @@
 #include "RVTextualUnroller.h"
 
 
-RVTextualUnroller::RVTextualUnroller(Project* _tree, bool _call_uf)
-: RVWalk(/*decl_to_symbol =*/ true), parsetree(_tree), call_uf(_call_uf){
+RVTextualUnroller::RVTextualUnroller(Project* _tree, bool _call_uf, model_checker _model)
+: RVWalk(/*decl_to_symbol =*/ true), parsetree(_tree), call_uf(_call_uf), model(_model){
 
 }
 
@@ -14,19 +14,25 @@ RVTextualUnroller::~RVTextualUnroller(){
 void RVTextualUnroller::add_unrolling_functions(const std::string& pair_name, int unrolling_threshold)
 {
 	Statement* first_st = get_glob_stemnt(parsetree);
+	// Iterate through the statements of the program parsed in parsetree
 	for(Statement* st = first_st; st; st = st->next) {
+		// If we find the function we want to unroll
 		if(matchingStatement(st, pair_name)){
 
 			FunctionDef* def = (FunctionDef*) st;
 
+			// Craete deepest (UF or assume(flase))
 			FunctionDef* def1 = create_deepest_dup(def, pair_name);
+			// ????
 			def->insertBeforeTransUnit(def1, parsetree->Parse_TOS->transUnit);
 
+			// Unroll the function
 			for (int i = unrolling_threshold ; i > 0 ; i--){
 				FunctionDef* def2 = create_unrolling_iteration_dup(def, i, unrolling_threshold);
 				def->insertBeforeTransUnit(def2, parsetree->Parse_TOS->transUnit);
 			}
 
+			// Modify the recursive calls to call the unrolled version
 			modifyOriginalFunction(def, unrolling_threshold);
 
 			break;
@@ -122,13 +128,42 @@ std::string RVTextualUnroller::extract_uf_function_name( const std::string& pair
 	return result;
 }
 
-void RVTextualUnroller::create_assume_false_deep_func( FunctionDef* deep )
+void RVTextualUnroller::create_assume_false_deep_func( FunctionDef* deep)
 {
 	Symbol* assumeSymbol = new Symbol();
-	assumeSymbol->name = "__CPROVER_assume";
+	switch (model)
+	{
+	case RVTextualUnroller::CBMC:
+		assumeSymbol->name = "__CPROVER_assume";
+		break;
+	case RVTextualUnroller::PATH_CRAWLER:
+		assumeSymbol->name = "pathcrawler_assume";
+		break;
+	case RVTextualUnroller::KLEE:
+		assumeSymbol->name = "klee_assume";
+		break;
+	default:
+		rv_errstrm << "**  Error: Given model in create_assume_false_deep_func is not on list: " << model << "\n";
+		return ;
+	}
+	
 	FunctionCall* s  = new FunctionCall(new Variable(assumeSymbol, deep->location), deep->location);
-	s->addArg(new IntConstant(0, false, deep->location));
 
+	switch (model)
+	{
+	case RVTextualUnroller::PATH_CRAWLER:
+		s->addArg(new RelExpr(RO_Equal, new IntConstant(0, false, deep->location), new IntConstant(1, false, deep->location), deep->location));
+		deep->head = new ExpressionStemnt(s, deep->location);
+		deep->head->next = new ReturnStemnt(new IntConstant(0, false, deep->location), deep->location);
+		
+		return;
+	case RVTextualUnroller::CBMC:
+	case RVTextualUnroller::KLEE:
+	default:
+		s->addArg(new IntConstant(0, false, deep->location));
+		break;
+	}
+	
 	deep->head = new ExpressionStemnt(s, deep->location);
 }
 

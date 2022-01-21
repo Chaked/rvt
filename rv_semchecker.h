@@ -52,9 +52,12 @@ private:
 
 	void unrollSide(int side, const std::string& pair_name, RVRenameTree * ren[2], int threshold, bool call_uf);
 
+	void blockSide(int side, const std::string& pair_name, RVRenameTree* ren[2]);
+
 	bool print_function_bodies(RVRenameTree * ren[2]);
 	string getUnrollFileName(string funcName, int side);
 	bool checkBaseCaseEquivalence( const std::string& pair_name, int side_thresholds[2] );
+	string createBaseCasePreconditionFile(const std::string& pair_name, std::string side_paths[2]);
 };
 
 #endif /* RV_SEMCHECKER_H_ */

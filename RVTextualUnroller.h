@@ -11,7 +11,9 @@ class RVTextualUnroller :
 	public RVWalk
 {
 public:
-	RVTextualUnroller(Project* _tree, bool call_uf = false);
+	enum model_checker {CBMC,PATH_CRAWLER,KLEE};
+
+	RVTextualUnroller(Project* _tree, bool call_uf = false, model_checker model = CBMC);
 	virtual ~RVTextualUnroller();
 	void add_unrolling_functions(const std::string& pair_name, int unrolling_threshold);
 
@@ -22,7 +24,7 @@ public:
 
 	void create_uf_deep_func( const std::string& pair_name, const FunctionDef* def, FunctionDef* deep );
 
-	void create_assume_false_deep_func( FunctionDef* deep );
+	void create_assume_false_deep_func( FunctionDef* deep);
 
 	void print_all( RVTemp& m_temps );
 	FunctionDef* create_unrolling_iteration_dup( FunctionDef* def, int i, int unrolling_threshold );
@@ -35,6 +37,7 @@ private:
 	Project* parsetree;
 
 	bool call_uf;
+	model_checker model;
 
 	string curFunc;
 	string curPostFix;

@@ -567,8 +567,11 @@ bool RVSemChecker::proveBaseCase(const std::string& pair_name, std::string side0
 	int side_thresholds[2] = {side0_unroll_threshold, side1_unroll_threshold};
 	int side_unwind[2] = {side0_unwind, side1_unwind};
 	
-
 	keep_all_code = true;
+	/* 
+		Chaked - usage of my functions:
+			createBaseCasePreconditionFile(pair_name, side_paths);
+	*/
 	if (!(createBaseCaseTestFile(pair_name, side_paths, side_thresholds, 0) &&
 			createBaseCaseTestFile(pair_name, side_paths, side_thresholds, 1))){
 				rv_errstrm << "Unable to create base case test file\n";
@@ -578,6 +581,79 @@ bool RVSemChecker::proveBaseCase(const std::string& pair_name, std::string side0
 
 	return checkBaseCaseEquivalence(pair_name, side_unwind);
 }
+
+//keep_all_code has to be true for this to work.
+std::string RVSemChecker::createBaseCasePreconditionFile(const std::string& pair_name, std::string* side_paths)
+{
+	keep_all_code = true;
+	RVDischarger discharger;
+	std::string file_path = rv_commands.combineFilePath(semchk_dir, pair_name + ".pc.c");
+	if (!m_temps.open(discharger, file_path, false, ios_base::out)) {
+		rv_errstrm << "Unable to open m_temps for file " << pair_name << "\n";
+		keep_all_code = false;
+		return NULL;
+	}
+
+	RVParse parser;
+	Project* p[2];
+	parser.parse_path(side_paths[0], "");
+	p[0] = parser.take_parsetree();
+	parser.parse_path(side_paths[1], "");
+	p[1] = parser.take_parsetree();
+
+	RVMainGen maingen(m_temps, p, pair_name);
+	maingen.set_ubs_depth(ubs_depth_k);
+	maingen.set_unitrv(false);
+	maingen.set_read_only_globals(read_only_globals);
+	maingen.setMain(this);
+	maingen.set_input_assumption("1");
+
+	m_temps.set_max_records(max_records);
+
+	if (!maingen.check_mains(true)) {
+		rv_errstrm << "**  Error: Can't generate calls to \"" << pair_name
+			<< "\" with appropriate arguments. \n";
+		keep_all_code = false;
+		return NULL;
+	}
+
+	RVFuncPair* semchk_pair = maingen.get_main_pair();
+
+	RVRenameTree* ren[2] = { NULL, NULL };
+	ren[0] = prepare_side(0, side_paths[0], semchk_pair, false, false, NULL);
+	ren[1] = prepare_side(1, side_paths[1], semchk_pair, false, false, NULL);
+	if (NULL == ren[0] || NULL == ren[1]) {
+		rv_errstrm << "Failed when preparing sides\n";
+		keep_all_code = false;
+		return NULL;
+	}
+
+	blockSide(0, pair_name, ren);
+	blockSide(1, pair_name, ren);
+
+	RVArithConverter* conv0 = new RVArithConverter(ren[0]->parsetree);
+	conv0->convert_abstract_arithmetics_to_concrete();
+	RVArithConverter* conv1 = new RVArithConverter(ren[1]->parsetree);
+	conv1->convert_abstract_arithmetics_to_concrete();
+
+
+	if (!print_global_decls(ren[0], ren[1])) {
+		rv_errstrm << "Failed printing globals\n";
+		keep_all_code = false;
+		return NULL;
+	}
+	m_temps.flush();
+
+	if (!print_function_bodies(ren)) {
+		rv_errstrm << "Failed printing function bodies\n";
+		keep_all_code = false;
+		return NULL;
+	}
+	m_temps.flush();
+	keep_all_code = false;
+	return file_path;
+}
+
 
 bool RVSemChecker::createBaseCaseTestFile( const std::string& pair_name, std::string* side_paths, int* side_thresholds, int side )
 {
@@ -673,7 +749,14 @@ void RVSemChecker::unrollSide( int side, const std::string& pair_name, RVRenameT
 	ss << "chk" << side << "_" << pair_name;
 	RVTextualUnroller* textualUnroller = new RVTextualUnroller(ren[side]->parsetree, call_uf);
 	textualUnroller->add_unrolling_functions(ss.str(), threshold);
+}
 
+void RVSemChecker::blockSide(int side, const std::string& pair_name, RVRenameTree* ren[2])
+{
+	stringstream ss;
+	ss << "chk" << side << "_" << pair_name;
+	RVTextualUnroller* textualUnroller = new RVTextualUnroller(ren[side]->parsetree, false,RVTextualUnroller::PATH_CRAWLER);
+	textualUnroller->add_unrolling_functions(ss.str(), 0);
 }
 
 bool RVSemChecker::checkBaseCaseEquivalence( const std::string& pair_name, int side_unwind[2] )
