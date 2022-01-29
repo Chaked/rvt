@@ -23,20 +23,20 @@
 
 using namespace std;
 
-const char *Slash = "/", *BackSlash = "\\";
+const char* Slash = "/", * BackSlash = "\\";
 
 
 class RVRelativePath {
 public:
 	RVRelativePath(size_t nSteps, ...)
-	  : m_relPath(rv_commands.rvtLoc)
+		: m_relPath(rv_commands.rvtLoc)
 	{
 		va_list vl;
 		va_start(vl, nSteps);
-		for (size_t i=0; i < nSteps; ++i) {
-			const char *step = va_arg(vl, const char *);
+		for (size_t i = 0; i < nSteps; ++i) {
+			const char* step = va_arg(vl, const char*);
 			m_relPath.append(step).append(Slash);
-   	    }
+		}
 		va_end(vl);
 	}
 
@@ -77,11 +77,11 @@ const std::string RVCommands::NO_ARG("###NO_ARG```");
 
 
 RVCommands::RVCommands(void)
-  : rvtLoc("."), result(UNKNOWN)
+	: rvtLoc("."), result(UNKNOWN)
 {
 }
 
-vector<string>* RVCommands::runFrama(){
+vector<string>* RVCommands::runFrama() {
 
 	runScript(FRAMA_SCRIPT_NAME);
 	runScript(FRAMA_PARSER_PATH);
@@ -98,17 +98,17 @@ vector<string>* RVCommands::runFrama(){
 }
 
 int RVCommands::runScript(const std::string& script,
-	  				      const std::string& arg1,
-						  const std::string& arg2,
-						  const std::string& arg3,
-						  const std::string& arg4,
-						  const std::string& arg5,
-						  const std::string& arg6,
-						  const bool isPython)
-// for scripts only (this is why we need the tcsh in Windows)
+	const std::string& arg1,
+	const std::string& arg2,
+	const std::string& arg3,
+	const std::string& arg4,
+	const std::string& arg5,
+	const std::string& arg6,
+	const bool isPython)
+	// for scripts only (this is why we need the tcsh in Windows)
 {
 	static const RVRelativePath ScriptsLocation(3, "..", "tools", "scripts");
-	std::string cmd((isPython? "python " : "" ) + ScriptsLocation.combineRelativePath(script));
+	std::string cmd((isPython ? "python " : "") + ScriptsLocation.combineRelativePath(script));
 
 	if (arg1 != NO_ARG) {
 		cmd.append(" ").append(arg1);
@@ -132,25 +132,25 @@ int RVCommands::runScript(const std::string& script,
 	char rvtPlatform[RV_MAX_IDENT] = "RVT_PLATFORM=";
 
 #ifdef _MSC_VER
-	if (script == "semchk_unitrv"){
+	if (script == "semchk_unitrv") {
 		static const RVRelativePath ScriptsLocation(3, "..", "tools", "scripts");
 		std::string cmdtcsh(ScriptsLocation.combineRelativePath("tcsh.bat"));
 		//cmd = cmdtcsh + " -c \"" + cmd + " \"";
 		cmd = "C:/NewRVT/tools/scripts/tcsh.bat -c \"" + cmd + " \"";
 		//cmd = "tcsh -c \"" + cmd + " \"";
 	}
-	else{
+	else {
 		cmd = "tcsh -c \"" + cmd + " \"";
 	}
-	
-    strcat(rvtPlatform, "windows");
+
+	strcat(rvtPlatform, "windows");
 #elif defined LINUX || defined __LINUX__ || defined __linux__
-    strcat(rvtPlatform, "linux");
+	strcat(rvtPlatform, "linux");
 #else
-    strcat(rvtPlatform, "cygwin");
+	strcat(rvtPlatform, "cygwin");
 #endif
-	
-    putenv(rvtPlatform);
+
+	putenv(rvtPlatform);
 	//exec()
 	return exec(cmd);
 
@@ -159,81 +159,81 @@ int RVCommands::runScript(const std::string& script,
 
 int  RVCommands::exec(const std::string& cmd) const
 {
-  if (DBG) rv_errstrm <<"Executes: "+cmd+" \n";
-  rv_errstrm.flush();
-  int res = system(cmd.data());
-  cout.flush();
-  cerr.flush(); 
-  return res;		
+	if (DBG) rv_errstrm << "Executes: " + cmd + " \n";
+	rv_errstrm.flush();
+	int res = system(cmd.data());
+	cout.flush();
+	cerr.flush();
+	return res;
 }
 
 
 void RVCommands::mkdir(const std::string& dir)
 {
-  std::string command("rv_mkdir"), unixDir(unixStylePath(dir));
-  int ret = runScript(command, unixDir);
+	std::string command("rv_mkdir"), unixDir(unixStylePath(dir));
+	int ret = runScript(command, unixDir);
 
-  if(DBG) rv_errstrm <<"RVCommands::mkdir(): ret = "<< ret <<" \n";
+	if (DBG) rv_errstrm << "RVCommands::mkdir(): ret = " << ret << " \n";
 
-  if( ret != 0 || !fileExists(unixDir, true) )
-	  fatal_error("Failed mkdir command ", false);
+	if (ret != 0 || !fileExists(unixDir, true))
+		fatal_error("Failed mkdir command ", false);
 }
 
 
-bool RVCommands::runSummarizer(const std::string& funcName, const std::string& filePath, int side){
-	
+bool RVCommands::runSummarizer(const std::string& funcName, const std::string& filePath, int side) {
+
 	std::stringstream ss;
 	ss << "C:/NewRVT/tools/scripts/summarize.bat " << filePath << " " << funcName << " " << side;
 	std::string cmd = ss.str();
-	
+
 	int result = exec(cmd);
 	if (result != 0) fatal_error("Failed summarizer command ", false);
 
 
 
 	return 0;
-	
+
 }
 
 bool RVCommands::cpp(const std::string& in_file_name,
-		             const std::string& out_file_name)
+	const std::string& out_file_name)
 {
-  std::string script("rv_cpp");
-  int ret = runScript(script, unixStylePath(in_file_name), unixStylePath(out_file_name));
-  		       
-  if(DBG)  rv_errstrm <<"RVCommands::cpp: ret = "<< ret <<" \n";
+	std::string script("rv_cpp");
+	int ret = runScript(script, unixStylePath(in_file_name), unixStylePath(out_file_name));
 
-  if( ret != 0 )  fatal_error("Failed cpp command ", false);
+	if (DBG)  rv_errstrm << "RVCommands::cpp: ret = " << ret << " \n";
 
-  return true;
+	if (ret != 0)  fatal_error("Failed cpp command ", false);
+
+	return true;
 }
 
 
 bool RVCommands::outline_header(const std::string& prefix_file, const std::string& in_file_name)
 {
-  std::string script("rv_outline");
-  
-  int ret = runScript(script, unixStylePath(prefix_file), unixStylePath(in_file_name));
-  	
-  if(DBG)  rv_errstrm <<"RVCommands::outline_header: ret = "<< ret <<" \n";
+	std::string script("rv_outline");
 
-  if( ret != 0 )  fatal_error("Failed outline_header command ", false);
+	int ret = runScript(script, unixStylePath(prefix_file), unixStylePath(in_file_name));
 
-  return true;
+	if (DBG)  rv_errstrm << "RVCommands::outline_header: ret = " << ret << " \n";
+
+	if (ret != 0)  fatal_error("Failed outline_header command ", false);
+
+	return true;
 }
 
 
 bool RVCommands::outline_type_specific(const std::string& prefix_file)
 {
-  std::string script("rv_outline_type_specific");
+	std::string script("rv_outline_type_specific");
 
-  int ret = runScript(script, unixStylePath(prefix_file));
+	int ret = runScript(script, unixStylePath(prefix_file));
 
-  if(DBG)  rv_errstrm <<"RVCommands::outline_type_specific: ret = "<< ret <<" \n";
+	if (DBG)  rv_errstrm << "RVCommands::outline_type_specific: ret = " << ret << " \n";
 
-  if( ret != 0 )  fatal_error("Failed outline_header command ", false);
+	if (ret != 0)  fatal_error("Failed outline_header command ", false);
 
-  return true;
+	return true;
 }
 
 
@@ -243,8 +243,8 @@ bool RVCommands::outline_type_specific(const std::string& prefix_file)
 /// Checks syntax of input file with gcc (running the script rv_gcc)
 ///</summary>
 void RVCommands::check_syntax(const std::string in_file0,
-		                      const std::string in_file1,
-		                      bool c99) {
+	const std::string in_file1,
+	bool c99) {
 	string script("rv_gcc");
 	int ret = runScript(script, unixStylePath(in_file0), c99GccOption(c99));
 	if (ret) fatal_error("*** Syntax problems on side 0 ***", false);//rv_errstrm << " (exit code " << ret << "). May lead to problems later on. ***\n";
@@ -261,15 +261,15 @@ bool RVCommands::cil(const std::string in_file, const std::string out_file) {
 	return true;
 #else
 
-  std::string script("rv_cil");
-  int ret = runScript(script, unixStylePath(in_file));
+	std::string script("rv_cil");
+	int ret = runScript(script, unixStylePath(in_file));
 
-  if(DBG)  rv_errstrm <<"RVCommands::cil: ret = "<< ret <<" \n";
+	if (DBG)  rv_errstrm << "RVCommands::cil: ret = " << ret << " \n";
 
-  if( ret != 0 )
-	  fatal_error("failed to execute cil\n ", false);
+	if (ret != 0)
+		fatal_error("failed to execute cil\n ", false);
 
-  return true;
+	return true;
 #endif
 }
 
@@ -278,77 +278,77 @@ bool RVCommands::cil(const std::string in_file, const std::string out_file) {
 
 RVCommands::ResCode RVCommands::get_result(void)
 {
-  return result;
+	return result;
 }
 
 
-bool RVCommands::run_sem_check( const std::string& dir, 
-								const std::string& fname, 
-								int K /*= 0*/, int timeout /*= 0*/, 
-								bool abortIfUnknownCbmcErr /*= true*/, 
-								bool c99 /*= false*/, 
-								bool is_unitrv /*= false*/, bool is_mutual_check /*= false*/ )
+bool RVCommands::run_sem_check(const std::string& dir,
+	const std::string& fname,
+	int K /*= 0*/, int timeout /*= 0*/,
+	bool abortIfUnknownCbmcErr /*= true*/,
+	bool c99 /*= false*/,
+	bool is_unitrv /*= false*/, bool is_mutual_check /*= false*/)
 {
-  result = UNKNOWN;  
-  std::ostringstream com_strm;
+	result = UNKNOWN;
+	std::ostringstream com_strm;
 
-  com_strm << K;  
-  int ret=-1;
-  if (is_unitrv){
-	  std::string command("semchk_unitrv"); 
-	  ret = runScript(command, unixStylePath(dir), fname, RV_SEMCHK0_PREFIX + fname, RV_SEMCHK1_PREFIX + fname, "1", is_mutual_check? "--mutual --unwind 6" : NO_ARG);
-  }
-  else{
-	  std::string command("semchk");
-	  ret = runScript(command, unixStylePath(dir), fname,
-		  com_strm.str(), "0",
-		  DBG? "1" : "0", c99GccOption(c99));
-  }
+	com_strm << K;
+	int ret = -1;
+	if (is_unitrv) {
+		std::string command("semchk_unitrv");
+		ret = runScript(command, unixStylePath(dir), fname, RV_SEMCHK0_PREFIX + fname, RV_SEMCHK1_PREFIX + fname, "1", is_mutual_check ? "--mutual --unwind 6" : NO_ARG);
+	}
+	else {
+		std::string command("semchk");
+		ret = runScript(command, unixStylePath(dir), fname,
+			com_strm.str(), "0",
+			DBG ? "1" : "0", c99GccOption(c99));
+	}
 
-  if( ret != 0 )
-	  fatal_error("Failed to execute semantic check command", false);
-  
-  std::ifstream res_file( combineFilePath(dir, fname, ".res").data() );
-  if( !res_file.is_open() )
-	  fatal_error("Unable to open file", false);
+	if (ret != 0)
+		fatal_error("Failed to execute semantic check command", false);
 
-  char res[50]; 
-  res_file.getline(res, ARRAY_LEN(res));
-  res_file.close();
+	std::ifstream res_file(combineFilePath(dir, fname, ".res").data());
+	if (!res_file.is_open())
+		fatal_error("Unable to open file", false);
 
-  if(DBG) rv_errstrm << "Semchk result: \"" << res <<"\" \n";
+	char res[50];
+	res_file.getline(res, ARRAY_LEN(res));
+	res_file.close();
 
-  result = get_result_code(is_unitrv, is_mutual_check, res);
+	if (DBG) rv_errstrm << "Semchk result: \"" << res << "\" \n";
 
-  switch (result) {
-	  case UNKNOWN      : rv_errstrm << "*** RVT Error:  Unexpected result of semantic check command. Assuming not equal. \n";
-			              break;
-	  case SUCCESS      : return true;
-	  case FAIL         : return false;
-	  case TIMEOUT      : rv_errstrm << "*** RVT Warning:  Time-out. \n";
-	                      break;
-	  case UNCOMPILABLE : rv_errstrm << "*** RVT Error:  Uncompilable. \n";
-                          break;
-	  default :           break;
-  }
+	result = get_result_code(is_unitrv, is_mutual_check, res);
 
-  if (abortIfUnknownCbmcErr)
-      fatal_error("CBMC has failed for an unknown reason. Set -continue_on_fail command line option to overrule this abort.", false);
-  return false;
+	switch (result) {
+	case UNKNOWN: rv_errstrm << "*** RVT Error:  Unexpected result of semantic check command. Assuming not equal. \n";
+		break;
+	case SUCCESS: return true;
+	case FAIL: return false;
+	case TIMEOUT: rv_errstrm << "*** RVT Warning:  Time-out. \n";
+		break;
+	case UNCOMPILABLE: rv_errstrm << "*** RVT Error:  Uncompilable. \n";
+		break;
+	default:           break;
+	}
+
+	if (abortIfUnknownCbmcErr)
+		fatal_error("CBMC has failed for an unknown reason. Set -continue_on_fail command line option to overrule this abort.", false);
+	return false;
 }
 
 
 int RVCommands::run_minisat(const string& opbFile, const string& assignmentFile) {
-    return runScript("rv_minisat", unixStylePath(opbFile), unixStylePath(assignmentFile));
+	return runScript("rv_minisat", unixStylePath(opbFile), unixStylePath(assignmentFile));
 }
 
-int RVCommands::run_change_fun_name(const int script_command, const std::string& filePath0, const std::string& filePath1, const std::string& funName0, const std::string& funName1){
+int RVCommands::run_change_fun_name(const int script_command, const std::string& filePath0, const std::string& filePath1, const std::string& funName0, const std::string& funName1) {
 	switch (script_command)
 	{
 	case 0:
-		return runScript("change_fun_name.py","-create", unixStylePath(filePath0), unixStylePath(filePath1), funName0, funName1,"",true);
+		return runScript("change_fun_name.py", "-create", unixStylePath(filePath0), unixStylePath(filePath1), funName0, funName1, "", true);
 	case 1:
-		return runScript("change_fun_name.py", "-delete", unixStylePath(filePath0), unixStylePath(filePath1),"","","",true);
+		return runScript("change_fun_name.py", "-delete", unixStylePath(filePath0), unixStylePath(filePath1), "", "", "", true);
 	default:
 		return -1;
 	}
@@ -365,21 +365,21 @@ void RVCommands::setPathDelim(const std::string& delimiter) {
 
 void RVCommands::setRvtLoc(const std::string& location) {
 	string unixPath = unixStylePath(location);
-	rvtLoc.assign(fileExists(unixPath, true) ? 
-		              unixPath : unsafeCygpath(location));
+	rvtLoc.assign(fileExists(unixPath, true) ?
+		unixPath : unsafeCygpath(location));
 }
 
 
 static bool replaceAndInsertInString(string& str, const string& pattern,
-								     const char *substitution, // NULL if no wish to replace
-		                             int nInserts = 0, const char *insertion = NULL)
+	const char* substitution, // NULL if no wish to replace
+	int nInserts = 0, const char* insertion = NULL)
 {
 	const size_t Over = INT_MAX;
 	bool patFound = false;
 
 	for (size_t found = str.rfind(pattern);
-		 found != string::npos && found != Over;
-		 found = found == 0 ? Over : str.rfind(pattern, found-1))
+		found != string::npos && found != Over;
+		found = found == 0 ? Over : str.rfind(pattern, found - 1))
 	{
 		patFound = true;
 		if (substitution != NULL)
@@ -392,7 +392,7 @@ static bool replaceAndInsertInString(string& str, const string& pattern,
 }
 
 
-std::string RVCommands::unixStylePath(const std::string &path) const {
+std::string RVCommands::unixStylePath(const std::string& path) const {
 	string result(path);
 
 	if (!pathDelim.compare(Slash)) {
@@ -400,14 +400,14 @@ std::string RVCommands::unixStylePath(const std::string &path) const {
 		return result;
 	}
 
-	static const char *tempDir = getenv("TEMP");
+	static const char* tempDir = getenv("TEMP");
 	static map<string, string> cache;
 
 	//Avoid running a shell command if the given path has once been converted:
 	map<string, string>::const_iterator it = cache.find(path);
 	if (it != cache.end())
 		return it->second;
-	
+
 	//The given path is being converted for the first time:
 	string tripleBackSlashPath(path);
 	if (!replaceAndInsertInString(tripleBackSlashPath, BackSlash, NULL, 2, BackSlash))
@@ -435,7 +435,7 @@ std::string RVCommands::unixStylePath(const std::string &path) const {
 
 
 //This method runs if cygpath -u ... failed
-std::string RVCommands::unsafeCygpath(const std::string &path) const {
+std::string RVCommands::unsafeCygpath(const std::string& path) const {
 	string result(path);
 
 	replaceAndInsertInString(result, BackSlash, Slash);
@@ -448,13 +448,13 @@ std::string RVCommands::unsafeCygpath(const std::string &path) const {
 }
 
 
-bool RVCommands::fileExists(const std::string& unixPath, bool hasToBeDir) const 
+bool RVCommands::fileExists(const std::string& unixPath, bool hasToBeDir) const
 {
 	return true;
 	const int successStatus = 253;
 	std::ostringstream com_strm;
-	com_strm << "tcsh -c \"if (-" << (hasToBeDir? "d \'" : "e \'") << unixPath
-			 << "\' ) exit(" << successStatus << ")\"";
+	com_strm << "tcsh -c \"if (-" << (hasToBeDir ? "d \'" : "e \'") << unixPath
+		<< "\' ) exit(" << successStatus << ")\"";
 	int errorlevel = exec(com_strm.str());
 	return errorlevel == successStatus || errorlevel == successStatus << 8;
 }
@@ -466,33 +466,91 @@ bool RVCommands::isAbsolutePath(const std::string& path) const {
 }
 
 
-string RVCommands::combineFilePath(const string &dir, const string &filename, const char *ext  /*=NULL*/) const
+string RVCommands::combineFilePath(const string& dir, const string& filename, const char* ext  /*=NULL*/) const
 {
 	string combinedFilePath = isAbsolutePath(filename) ? filename : dir + filename;
 	return ext == NULL ? combinedFilePath : combinedFilePath.append(ext);
 }
 
-RVCommands::ResCode RVCommands::get_result_code( bool is_unitrv, bool is_mutual_check, char * res )
+RVCommands::ResCode RVCommands::get_result_code(bool is_unitrv, bool is_mutual_check, char* res)
 {
 	ResCode r = UNKNOWN;
 	const char** matching_code_name_list;
-	if (is_unitrv){
-		if (is_mutual_check){
+	if (is_unitrv) {
+		if (is_mutual_check) {
 			matching_code_name_list = unitrv_mutual_termination_res_code_names;
 		}
-		else{
+		else {
 			matching_code_name_list = unitrv_res_code_names;
 		}
 	}
-	else{
+	else {
 		matching_code_name_list = res_code_names;
 	}
-	
-	for(int i = 0; i<=UNCOMPILABLE; ++i)
-		if( strncmp(res, matching_code_name_list[i], strlen(matching_code_name_list[i])) == 0 )
+
+	for (int i = 0; i <= UNCOMPILABLE; ++i)
+		if (strncmp(res, matching_code_name_list[i], strlen(matching_code_name_list[i])) == 0)
 			r = (ResCode)i;
 
 	return r;
 
 }
 
+std::list<std::string>* RVCommands::run_path_predicates_generation(const std::string file_path, const std::string func_name) {
+	//TODO - this is a stub, change with real call to path crawler. 
+	// The assumption are taken from the PathCrawler site, after parsing them into cpp format ("<>" to "!=" and "=" to "==")
+	// The outline functions have to be removed for this to work. PathCrawler had some problem when using rv_mod outline in the condition
+	list<string>* pps = new list<string>();
+	if (func_name.rfind("chk0", 0) == 0) {
+		pps->push_back("n<1");
+		pps->push_back("n>=1 && n!=1");
+		pps->push_back("n>=1 && n==1");
+	}
+	else {
+		pps->push_back("n<1");
+		pps->push_back("n>=1 && n!=1 && n!=2 && (n % 2)==0");
+		pps->push_back("n>=1 && n!=1 && n!=2 && (n % 2)!=0");
+		pps->push_back("n>=1 && n!=1 && n==2"); 
+		pps->push_back("n>=1 && n==1");
+	}
+	return pps;
+}
+
+std::string RVCommands::run_basecase_precondition_generation(const std::string file_path, const std::string func_name) {
+	//TODO - this is a stub, change with real call to path crawler. 
+	// The assumption are taken from the PathCrawler site, after parsing them into cpp format ("<>" to "!=" and "=" to "==")
+	// The outline functions have to be removed for this to work. PathCrawler had some problem when using rv_mod outline in the condition
+	if (func_name.rfind("chk0", 0) == 0) {
+		return "(n<1) || (n>=1 && n==1)";
+	}
+	else {
+		return "(n<1) || (n>=1 && n!=1 && n==2) || (n>=1 && n==1)";
+	}
+}
+
+
+/*
+	The output is a JSON format, where for each side we specify which recursive call (according to the order they appear in the function) we unroll, and for each unrolled recursion we specify its unrolling and so on. {} means this is the deepest instance of the function.  
+	Lets take the JSON bellow as an example:
+	{	
+		side0 : {
+				 <#0>:{},
+				 <#1>:{
+						<#0>:{},
+					    <#2>:{}
+				      }
+				},
+		side1 : {
+				 <#1>: {}
+				}
+	}
+	The meaning of this example is that on the first side we unroll the first recursive call (<#0>) one
+	time, and in the second recursive we unroll its first recursive call one time and the third 
+	recursive call one time.
+	On the second side we unroll only the second recursive call one time.
+*/
+std::string RVCommands::run_sync_unrolling_generation(const std::string file_path)
+{
+	//TODO - this is a stub, change with real call to CBMC and parse the data. 
+	return "{side0:{0:{}},side1:{}}";
+}

@@ -61,7 +61,7 @@ RVGen::RVGen(RVTemp& _temps) :
 	ubs_depth = -1; 
 	look_back = 0;
 	m_pSemChecker = NULL;
-
+	use_symbolic_execution = false;
 }
 
 RVGen::~RVGen()
@@ -145,11 +145,18 @@ void RVGen::gen_decl_low(Type* print_type, const char* prefix, Symbol* orig_sym,
 	
 	if (pSide != NULL)
 		add_prefix_to_type(pSide->get_side_prefix(), tmp);	
-	if (isArr && is_pointer2pointer(print_type))
+	if (isArr && is_pointer2pointer(print_type) && !use_symbolic_execution) // When usinf KLEE, we don't need to handle allocations the same way we do for CBMC. Transforming the pointer to symbolic variable should be enough.
 		gen_ptr2array_decl(tmp, print_type, &sym, ACT_BY);
 	else
 		temps.gen_var_decl_text(RVGenCtx::get_print_type_basic(tmp, &sym), ACT_BY); // we use this function because we want declarations to go into a separate stream (to be printed in the beginning of the function)
 	// delete tmp is a bug here as all the types are registered in Project. Later it'll delete them all.
+	if (use_symbolic_execution && prefix[3] == '0') {
+		/*We generate symbolic variables only for the first side. The second side will be defined by it.
+		*/
+		temps.gen_symbolic_var(sym.name, ACT_BY);
+		//TODO: add the base case assumptions here
+		temps.gen_klee_assumption("1==1",ACT_BY);
+	}
 }
 
 ArrayType *RVGen::ptr_2_array_types(Symbol *sym, PtrType *in_pt_type, int sz) const
@@ -3175,6 +3182,7 @@ void RVMainGen::gen_arg_decl()
 
 void RVMainGen::gen_arg_alloc()
 {
+	if (use_symbolic_execution) return; //When using KLEE we want it to handle the symbolic allocations.
 	gen_arg_alloc_side(proto0, SIDE0);
 	gen_arg_alloc_side(proto1, SIDE1);
 }
@@ -3506,7 +3514,7 @@ void RVMainGen::gen_main(bool reach_equiv_check, int first_side_to_call)
 		temps.print("\n  /* run each side's main() */\n");
 		
 		temps.print("\n  /* add any pre-computed assumption on the input */\n  ");
-		temps.print("__CPROVER_assume(" + input_assumption + ");");
+		if(!use_symbolic_execution) temps.print("__CPROVER_assume(" + input_assumption + ");");
 		temps.print("\n");
 
 		gen_main_call(first_side_to_call, true);

@@ -275,6 +275,13 @@ void RVTemp::gen_var_decl_text(const std::string& type_text, std::string& by/*="
   (*declarationsStreamP) << "  " << type_text << ";"<<BY(by);
 }
 
+void RVTemp::gen_symbolic_var(const std::string& var_name, std::string& by) {
+   (*declarationsStreamP) << "  " << "klee_make_symbolic(&" << var_name << ", sizeof(" << var_name << "), \"" << var_name << "\");" << BY(by);
+}
+
+void RVTemp::gen_klee_assumption(const std::string& assumption, std::string& by) {
+    (*declarationsStreamP) << "  " << "klee_assume(" << assumption << ");" << BY(by);
+}
 
 void RVTemp::gen_alloc(const std::string& var, const std::string& type_text, std::string& by/*=""*/)
 {
@@ -1098,6 +1105,8 @@ void RVTemp::gen_max_array_size(const std::string& ufname)
 	(*outstreamP) << 
 		uf_array_size_name_definition(ufname, max_records);
 }
+
+
 
 
 

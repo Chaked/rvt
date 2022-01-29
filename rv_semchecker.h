@@ -26,10 +26,12 @@ public:
 	RVSemChecker(const RVMain&);
 	virtual ~RVSemChecker();
 
-	RVCommands::ResCode check_semantic_equivalence(int f0_id, const std::set<int> idsOfUfs[2], std::string side0_fpath, std::string side1_fpath);
+	RVCommands::ResCode check_semantic_equivalence(int f0_id, const std::set<int> idsOfUfs[2], std::string side0_fpath, std::string side1_fpath, const bool are_recursive);
 	const RVFuncPair* getMainPair(void) const { return m_mainPair; }
 
 private:
+	enum Cases { BASECASE, GAPCASE, STEPCASE };
+	enum FileGenerationMode {GET_ALL_PATHS, BASECASE_PROOF, BASECASE_PRECONDITION};
 	RVSemChecker(void) {}
 
 	bool generate_output(const std::string& fname, const std::string& pair_name, std::string side0_fpath, std::string side1_fpath);
@@ -48,16 +50,24 @@ private:
 	bool unrollingIsUsed(const std::string& fname);
 	bool proveBaseCase(const std::string& pair_name, std::string side0_fpath, std::string side1_fpath );
 	bool createUnrollFile(const std::string& pair_name, std::string side_fpath, int unroll_threshold, int side);
-	bool createBaseCaseTestFile( const std::string& pair_name, std::string* side_paths, int* side_thresholds, int side );
+	bool createBaseCaseTestFile( const std::string& pair_name, std::string side_paths[2], int side_thresholds[2], int side );
 
 	void unrollSide(int side, const std::string& pair_name, RVRenameTree * ren[2], int threshold, bool call_uf);
 
 	void blockSide(int side, const std::string& pair_name, RVRenameTree* ren[2]);
 
 	bool print_function_bodies(RVRenameTree * ren[2]);
-	string getUnrollFileName(string funcName, int side);
+	std::string getUnrollFileName(std::string funcName, int side);
 	bool checkBaseCaseEquivalence( const std::string& pair_name, int side_thresholds[2] );
-	string createBaseCasePreconditionFile(const std::string& pair_name, std::string side_paths[2]);
+	std::string createVerificationTask(const std::string& pair_name, const std::string side_paths[2], const FileGenerationMode mode);
+	RVCommands::ResCode checkRecursiveEquivalence(RVFuncPair* pfp, const std::set<int> idsOfUfs[2], const std::string side0_fpath, const std::string side1_fpath);
+	std::list<std::string>* getAllPathsPredicates(const RVFuncPair* pfp, const std::string side_paths[2], int side);
+	std::string getBaseCasePrecondition(const RVFuncPair* pfp, const std::string side_paths[2], int side);
+	std::string generateSyncUnrolling(const RVFuncPair* pfp, const std::string side_paths[2],const std::string assumptions[2][3]);
+	std::string createSyncUnrollingFile(const std::string side_paths[2], const std::string assumptions[2][3]);
+	std::string getExtendedBaseCasePrecondition(const RVFuncPair* pfp, const std::string side_paths[2], const std::string assumptions[2][3], int side, const std::string sync_unrolling);
+	bool proveExtendedBaseCase(const RVFuncPair* pfp, const std::string side_paths[2], const std::string assumptions[2][3], const std::string sync_unrolling);
+	bool proveStepCase(const RVFuncPair* pfp, const std::string side_paths[2], const std::string assumptions[2][3], const std::string sync_unrolling);
 };
 
 #endif /* RV_SEMCHECKER_H_ */

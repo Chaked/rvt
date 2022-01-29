@@ -23,7 +23,7 @@ void RVTextualUnroller::add_unrolling_functions(const std::string& pair_name, in
 
 			// Craete deepest (UF or assume(flase))
 			FunctionDef* def1 = create_deepest_dup(def, pair_name);
-			// ????
+			// Chaked - What does it do?
 			def->insertBeforeTransUnit(def1, parsetree->Parse_TOS->transUnit);
 
 			// Unroll the function
@@ -154,7 +154,7 @@ void RVTextualUnroller::create_assume_false_deep_func( FunctionDef* deep)
 	case RVTextualUnroller::PATH_CRAWLER:
 		s->addArg(new RelExpr(RO_Equal, new IntConstant(0, false, deep->location), new IntConstant(1, false, deep->location), deep->location));
 		deep->head = new ExpressionStemnt(s, deep->location);
-		deep->head->next = new ReturnStemnt(new IntConstant(0, false, deep->location), deep->location);
+		deep->head->next = new ReturnStemnt(new IntConstant(0, false, deep->location), deep->location); // If the functions is void, this should have no return value, but PathCrawler fails in this usecase anyways for some unknown reasons.
 		
 		return;
 	case RVTextualUnroller::CBMC:

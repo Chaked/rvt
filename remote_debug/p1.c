@@ -1,10 +1,11 @@
-int fact(int n) {
-    if (n <= 1) return 1;
-    //if (n == 3) return 6;
-    return n * fact(n - 1);
-}
+//Classic Fibonacci
 
+int f(int n) {
+    if (n < 1) return 0;
+    if (n == 1) return 1;
+    return f(n - 1) + f(n - 2);
+}
 int main() {
     int n;
-    return fact(n);
+    return f(n);
 }

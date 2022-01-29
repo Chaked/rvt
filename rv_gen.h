@@ -71,6 +71,9 @@ class RVGen : public RVCtool
 		return is_mutual_termination_set;
 	}
 
+	void set_use_symbolic_execution(bool use) {
+		use_symbolic_execution = use;
+	}
 	
 
   protected:
@@ -91,6 +94,7 @@ class RVGen : public RVCtool
 
 	bool is_created_mutual_termination_tokens;
 	bool is_mutual_termination_set;
+	bool use_symbolic_execution; // If this is true, create a KLEE varification task rather than CBMC
 
 	SymbolVector read_only_globals[2];
 

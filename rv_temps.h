@@ -87,7 +87,9 @@ class RVTemp : public RVIDischargee
      void gen_assert_eq_arr(const std::string& var0, const std::string& var, int arr_sz, const array_item *the_arr, std::string& by);
      void gen_memcpy(const std::string& item, const std::string& var, int array_size, std::string& by);
      void gen_memcmp(const std::string& item, const std::string& var, int array_size, std::string& by);
-
+     void gen_symbolic_var(const std::string& var_name, std::string& by);
+    
+     void gen_klee_assumption(const std::string& var_name, std::string& by);
      
      /* For UFs: */
      static std::string uf_array_name(const std::string& ufname);

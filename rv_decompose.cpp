@@ -1229,7 +1229,11 @@ public:
 	{
 
 		if (dag0.is_doomed(scc_index)) {// If RVT can't check this, lets invoke LLREVE.
-			assert(!dag0.has_mapping_problem(scc_index)); // If we are here, f0 should be mapped.
+			if (dag0.has_mapping_problem(scc_index)) {
+				// If we are here, f0 should be mapped.
+				rv_errstrm << scc_index << " is doomed and should be map when reaching Check() in rv_decompose.cpp";
+				return Not_Equal;
+			}
 			return check_for_doomed(f0, S, dag0, dag1, side0_fpath, side1_fpath);
 		}
 
@@ -1270,7 +1274,9 @@ public:
 		Console::WriteLine("Semantic equivalence check:");
 		Console::WriteLine("RVT Results: ");
 		Console::WriteLine("-*-*-*-*-*-*-*  In  -*-*-*-*-*-*-*-*-*-*-");
-		RVCommands::ResCode rvtResult = m_semchecker.disable_rvt_semantic_check? RVCommands::FAIL :semchecker.check_semantic_equivalence(f0, uf, side0_fpath, side1_fpath);  // !!
+		bool apply_CS_PART_EQ = dag0.get_is_SCC_recursive(scc_index) && dag1.get_is_SCC_recursive(mapm[scc_index]) && dag0.get_SCC_line(scc_index).size() == 1 && dag1.get_SCC_line(mapm[scc_index]).size() == 1; // We invoke CS_PART_EQ only if both SCCs are recusrive and there are no mutual recursions.
+		RVCommands::ResCode rvtResult = 
+		m_semchecker.disable_rvt_semantic_check? RVCommands::FAIL : semchecker.check_semantic_equivalence(f0, uf, side0_fpath, side1_fpath, apply_CS_PART_EQ);  // The core of RVT proof.
 		Console::WriteLine("-*-*-*-*-*-*-*  Out -*-*-*-*-*-*-*-*-*-*-");
 		if (rvtResult == RVCommands::SUCCESS)
 			return RVT_Equal;
@@ -1403,7 +1409,7 @@ public:
 			Console::WriteLine();
 
 			// if (m0,m0) \in mapm and one is recursive whereas the other is not, we doom the path.
-			/// TODO - CHAKED - We might want to run LLREVE here. 
+			/// CHAKED - We might want to run LLREVE here. 
 			if (dag0.get_is_SCC_recursive(scc_index) != dag1.get_is_SCC_recursive(mapm[scc_index]))
 			{
 				Console::Write("Side 0: S", scc_index);
