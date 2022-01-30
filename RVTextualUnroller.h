@@ -1,11 +1,13 @@
 #pragma once
 
 #include <string>
-#include <rv_walk.h>
+#include <json/json.h>
+#include "rv_walk.h"
 #include "rv_side.h"
 #include "rv_etc.h"
 #include "rv_unroller.h"
 #include "rv_temps.h"
+#include "rv_semchecker.h"
 
 class RVTextualUnroller :
 	public RVWalk
@@ -13,9 +15,11 @@ class RVTextualUnroller :
 public:
 	enum model_checker {CBMC,PATH_CRAWLER,KLEE};
 
-	RVTextualUnroller(Project* _tree, bool call_uf = false, model_checker model = CBMC);
+	RVTextualUnroller(Project* _tree, bool call_uf = false, model_checker model = CBMC, RVSemChecker::FileGenerationMode mode = RVSemChecker::FileGenerationMode::UNDEFINED);
 	virtual ~RVTextualUnroller();
 	void add_unrolling_functions(const std::string& pair_name, int unrolling_threshold);
+	void add_unrolling_functions(const std::string& pair_name, const std::string& sync_unrolling);
+
 
 	void modifyOriginalFunction( FunctionDef* def, int unrolling_threshold );
 

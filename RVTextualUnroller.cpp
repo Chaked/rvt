@@ -1,7 +1,8 @@
 #include "RVTextualUnroller.h"
 
 
-RVTextualUnroller::RVTextualUnroller(Project* _tree, bool _call_uf, model_checker _model)
+
+RVTextualUnroller::RVTextualUnroller(Project* _tree, bool _call_uf, model_checker _model, RVSemChecker::FileGenerationMode mode)
 : RVWalk(/*decl_to_symbol =*/ true), parsetree(_tree), call_uf(_call_uf), model(_model){
 
 }
@@ -9,6 +10,49 @@ RVTextualUnroller::RVTextualUnroller(Project* _tree, bool _call_uf, model_checke
 
 RVTextualUnroller::~RVTextualUnroller(){
 
+}
+
+void RVTextualUnroller::add_unrolling_functions(const std::string& pair_name, const std::string& sync_unrolling)
+{
+	Json::Value root;
+	Json::Reader reader;
+	bool parsingSuccessful = reader.parse("{\"side0\":{\"0\":\"deepest\"},\"side1\":\"deepest\"}", root);     //parse process
+	if (!parsingSuccessful)
+	{
+		std::cout << "Failed to parse"
+			<< reader.getFormattedErrorMessages();
+		return;
+	}
+	Json::Value call = root.get("side0", "A Default Value if not exists");
+	string res = call.get("0", "A Default Value if not exists").asString();
+
+
+	int unrolling_threshold = 1;
+	Statement* first_st = get_glob_stemnt(parsetree);
+	// Iterate through the statements of the program parsed in parsetree
+	for (Statement* st = first_st; st; st = st->next) {
+		// If we find the function we want to unroll
+		if (matchingStatement(st, pair_name)) {
+
+			FunctionDef* def = (FunctionDef*)st;
+
+			// Craete deepest (UF or assume(flase))
+			FunctionDef* def1 = create_deepest_dup(def, pair_name);
+			// Chaked - What does it do?
+			def->insertBeforeTransUnit(def1, parsetree->Parse_TOS->transUnit);
+
+			// Unroll the function
+			for (int i = unrolling_threshold; i > 0; i--) {
+				FunctionDef* def2 = create_unrolling_iteration_dup(def, i, unrolling_threshold);
+				def->insertBeforeTransUnit(def2, parsetree->Parse_TOS->transUnit);
+			}
+
+			// Modify the recursive calls to call the unrolled version
+			modifyOriginalFunction(def, unrolling_threshold);
+
+			break;
+		}
+	}
 }
 
 void RVTextualUnroller::add_unrolling_functions(const std::string& pair_name, int unrolling_threshold)

@@ -5,6 +5,8 @@ set(CMAKE_CXX_STANDARD 11)
 
 find_package(BISON REQUIRED)
 find_package(FLEX REQUIRED)
+find_package(jsoncpp CONFIG REQUIRED)
+link_libraries(jsoncpp_object jsoncpp_static JsonCpp::JsonCpp)
 
 include_directories(
   ${PROJECT_SOURCE_DIR}

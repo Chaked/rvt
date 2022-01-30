@@ -71,10 +71,15 @@ class RVGen : public RVCtool
 		return is_mutual_termination_set;
 	}
 
-	void set_use_symbolic_execution(bool use) {
-		use_symbolic_execution = use;
+	void set_assumptions(const string _assumptions[2][3]) {
+		for(int i = 0; i < 2; i++)
+			for (int j = 0; j < 2; j++)
+				assumptions[i][j] = _assumptions[i][j];
 	}
 	
+	void set_file_generation_mode(RVSemChecker::FileGenerationMode _mode) {
+		mode = _mode;
+	}
 
   protected:
 
@@ -94,7 +99,9 @@ class RVGen : public RVCtool
 
 	bool is_created_mutual_termination_tokens;
 	bool is_mutual_termination_set;
-	bool use_symbolic_execution; // If this is true, create a KLEE varification task rather than CBMC
+	string assumptions[2][3]; // Holds the assumptions for the basecase, gapcase and stepcase
+	RVSemChecker::FileGenerationMode mode; // The mode of the creation, is used to determine if the file will be used by CBMC, KLEE or PathCrawler.
+
 
 	SymbolVector read_only_globals[2];
 
@@ -347,6 +354,8 @@ class RVMainGen : public RVGenRename
 
 	bool check_mains(bool semchk);
 	void gen_main(bool reach_eq_chk, int first_side_to_call = 0);
+	void gen_premain_assumptions();
+	string adjust_var_names(string condition, int side);
 
 
 	RVFuncPair* get_main_pair() { return main_pair; }

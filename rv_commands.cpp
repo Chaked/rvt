@@ -552,5 +552,5 @@ std::string RVCommands::run_basecase_precondition_generation(const std::string f
 std::string RVCommands::run_sync_unrolling_generation(const std::string file_path)
 {
 	//TODO - this is a stub, change with real call to CBMC and parse the data. 
-	return "{side0:{0:{}},side1:{}}";
+	return "{\"side0\":{0:{}},\"side1\":{}}";
 }
