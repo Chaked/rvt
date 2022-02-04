@@ -13,30 +13,33 @@ class RVTextualUnroller :
 	public RVWalk
 {
 public:
-	enum model_checker {CBMC,PATH_CRAWLER,KLEE};
+	enum model_checker { CBMC, PATH_CRAWLER, KLEE };
 
-	RVTextualUnroller(Project* _tree, bool call_uf = false, model_checker model = CBMC, RVSemChecker::FileGenerationMode mode = RVSemChecker::FileGenerationMode::UNDEFINED);
+	RVTextualUnroller(Project* _tree, bool call_uf = false, model_checker model = CBMC );
 	virtual ~RVTextualUnroller();
 	void add_unrolling_functions(const std::string& pair_name, int unrolling_threshold);
-	void add_unrolling_functions(const std::string& pair_name, const std::string& sync_unrolling);
+	void add_unrolling_functions(const std::string& func_name, const int side, const std::string& sync_unrolling);
 
 
-	void modifyOriginalFunction( FunctionDef* def, int unrolling_threshold );
+	void modifyOriginalFunction(FunctionDef* def, int unrolling_threshold);
 
-	bool matchingStatement( Statement* st, const std::string& pair_name );
-	FunctionDef* create_deepest_dup( const FunctionDef* def, const std::string& pair_name );
+	bool matchingStatement(Statement* st, const std::string& pair_name);
+	FunctionDef* create_deepest_dup(const FunctionDef* def, const std::string& pair_name);
 
-	void create_uf_deep_func( const std::string& pair_name, const FunctionDef* def, FunctionDef* deep );
+	void create_uf_deep_func(const std::string& pair_name, const FunctionDef* def, FunctionDef* deep);
 
-	void create_assume_false_deep_func( FunctionDef* deep);
+	bool create_granular_unrolling(const std::string& func_name, const Json::Value& root, unsigned short depth);
 
-	void print_all( RVTemp& m_temps );
-	FunctionDef* create_unrolling_iteration_dup( FunctionDef* def, int i, int unrolling_threshold );
+	void create_assume_false_deep_func(FunctionDef* deep);
 
-	void adjustFunctionCalls( FunctionDef* unroll_i , int i, int unrolling_threshold, string funcName);
+	void print_all(RVTemp& m_temps);
+	FunctionDef* create_unrolling_iteration_dup(FunctionDef* def, int i, int unrolling_threshold);
+
+	void adjustFunctionCalls(FunctionDef* unroll_i, int i, int unrolling_threshold, string funcName);
+	void adjustFunctionCalls(FunctionDef* func_def, string funcName, const string change_to);
 	virtual bool process(Symbol* it);
-	bool arithmeticAbstraction( Statement* st );
-	std::string extract_uf_function_name( const std::string& pair_name );
+	bool arithmeticAbstraction(Statement* st);
+	std::string extract_uf_function_name(const std::string& pair_name);
 private:
 	Project* parsetree;
 
@@ -46,5 +49,17 @@ private:
 	string curFunc;
 	string curPostFix;
 	string curFuncUf;
-};
 
+	bool found;
+	bool granular_process;
+
+	bool create_granular_unrolling(const std::string& func_name, const Json::Value& root, unsigned short depth, FunctionDef* caller_def, FunctionDef* original_def);
+
+	void redirect_recursive_call(Block* block, const std::string& original_name, const int call_location_to_replace, const std::string& redirect_to, int& loc);
+
+	bool expr_is_rec_call(Expression* expr, const string& original_name);
+
+	void look_for_rec_call_in_expression_and_replace(Expression* parentExpr, const std::string& original_name, const int call_location_to_replace, const std::string& redirect_to, int& loc);
+
+	void check_and_replace_rec_call(Expression* parentExpr, const std::string& original_name, const int call_location_to_replace, const std::string& redirect_to, int& loc);
+};

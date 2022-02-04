@@ -1,15 +1,9 @@
-int id(int n) {
-    if (n <= -1) return 0;
-    if (n == 0) return id(n - 1);
-    return 1 + id(n - 1);
-}
-
-int fact(int n) {
-    if (n <= 1) return 1;
-    return id(n) * fact(n-1);
+int fact1(int m) {
+    if (m <= 1) return 1;
+    return m * fact1(m - 1);
 }
 
 int main() {
     int n;
-    return fact(n);
+    return fact1(n);
 }

@@ -152,8 +152,8 @@ void RVGen::gen_decl_low(Type* print_type, const char* prefix, Symbol* orig_sym,
 	else
 		temps.gen_var_decl_text(RVGenCtx::get_print_type_basic(tmp, &sym), ACT_BY); // we use this function because we want declarations to go into a separate stream (to be printed in the beginning of the function)
 	// delete tmp is a bug here as all the types are registered in Project. Later it'll delete them all.
-	if (mode == RVSemChecker::FileGenerationMode::BASECASE_PROOF && prefix[3] == '0') {
-		/*We generate symbolic variables only for the first side. The second side will be defined by it.
+	if (mode == RVSemChecker::FileGenerationMode::BASECASE_PROOF && prefix[3] == '1') {
+		/*We generate symbolic variables only for the second side. The first side will be defined by it.
 		*/
 		temps.gen_symbolic_var(sym.name, ACT_BY);
 	}
@@ -3545,7 +3545,7 @@ void RVMainGen::gen_premain_assumptions()
 		side_assumption[1] = "(" + assumptions[1][RVSemChecker::Cases::GAPCASE] + ")";
 		side_assumption[1] = adjust_var_names(side_assumption[1], 1);
 		temps.print("klee_assume(" + side_assumption[0] + ");\n");
-		temps.print("klee_assume(" + side_assumption[1] + ");\n");
+		temps.print(" klee_assume(" + side_assumption[1] + ");\n");
 		break;
 	}
 	case RVSemChecker::BASECASE_PRECONDITION: {// Uses PathCrawler
@@ -3555,7 +3555,17 @@ void RVMainGen::gen_premain_assumptions()
 		side_assumption[1] = "((" + assumptions[1][RVSemChecker::Cases::BASECASE] + ") || (" + assumptions[1][RVSemChecker::Cases::STEPCASE] + "))";
 		side_assumption[1] = adjust_var_names(side_assumption[1], 1);
 		temps.print("pathcrawler_assume(" + side_assumption[0] + ");\n");
-		temps.print("pathcrawler_assume(" + side_assumption[1] + ");\n");
+		temps.print(" pathcrawler_assume(" + side_assumption[1] + ");\n");
+		break;
+	}
+	case RVSemChecker::STEPCASE_PROOF: {
+		string side_assumption[2];
+		side_assumption[0] = "(!(" + assumptions[0][RVSemChecker::Cases::GAPCASE] + ") || (" + assumptions[0][RVSemChecker::Cases::STEPCASE] + "))";
+		side_assumption[0] = adjust_var_names(side_assumption[0], 0);
+		side_assumption[1] = "(!(" + assumptions[1][RVSemChecker::Cases::GAPCASE] + ") || (" + assumptions[1][RVSemChecker::Cases::STEPCASE] + "))";
+		side_assumption[1] = adjust_var_names(side_assumption[1], 1);
+		temps.print("__CPROVER_assume(" + side_assumption[0] + ");\n");
+		temps.print(" __CPROVER_assume(" + side_assumption[1] + ");\n");
 		break;
 	}
 	case RVSemChecker::UNDEFINED: // Keep the default behaviour
@@ -3592,7 +3602,7 @@ string RVMainGen::adjust_var_names(const string condition, int side)
 			arg_text = arg_text + arg_prefix[side] + decl->name->name;
 		}
 
-		std::regex old_var_name("\b"+ decl->name->name +"\b");
+		std::regex old_var_name("\\b"+ decl->name->name +"\\b");
 		modified_cond = std::regex_replace(modified_cond, old_var_name, arg_text);
 	}
 	return modified_cond;

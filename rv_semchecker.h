@@ -28,7 +28,7 @@ public:
 
 	RVCommands::ResCode check_semantic_equivalence(int f0_id, const std::set<int> idsOfUfs[2], std::string side0_fpath, std::string side1_fpath, const bool are_recursive);
 	const RVFuncPair* getMainPair(void) const { return m_mainPair; }
-	enum FileGenerationMode { GET_ALL_PATHS, BASECASE_PROOF, BASECASE_PRECONDITION, UNDEFINED };
+	enum FileGenerationMode { GET_ALL_PATHS, BASECASE_PROOF, BASECASE_PRECONDITION,STEPCASE_PROOF, UNDEFINED };
 	enum Cases { BASECASE, GAPCASE, STEPCASE };
 
 private:
@@ -71,6 +71,7 @@ private:
 	std::string createSyncUnrollingFile(const std::string side_paths[2], const std::string assumptions[2][3]);
 	bool proveExtendedBaseCase(const RVFuncPair* pfp, const std::string side_paths[2], const std::string assumptions[2][3], const std::string sync_unrolling);
 	bool proveStepCase(const RVFuncPair* pfp, const std::string side_paths[2], const std::string assumptions[2][3], const std::string sync_unrolling);
+	const std::string generateSuffix(const FileGenerationMode mode);
 };
 
 #endif /* RV_SEMCHECKER_H_ */

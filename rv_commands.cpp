@@ -530,21 +530,22 @@ std::string RVCommands::run_basecase_precondition_generation(const std::string f
 
 
 /*
-	The output is a JSON format, where for each side we specify which recursive call (according to the order they appear in the function) we unroll, and for each unrolled recursion we specify its unrolling and so on. {} means this is the deepest instance of the function.  
+	The output is a JSON format, where for each side we specify which recursive call (according to the order they appear in the function) we unroll, and for each unrolled recursion we specify its unrolling and so on. "deepest" means this is the deepest instance of the function.  
 	Lets take the JSON bellow as an example:
 	{	
-		side0 : {
-				 <#0>:{},
-				 <#1>:{
-						<#0>:{},
-					    <#2>:{}
+		"side0" : {
+				 "0":"deepest",
+				 "1":{
+						"0":"deepest",
+					    "1":"deepest"
 				      }
 				},
-		side1 : {
-				 <#1>: {}
+		"side1" : {
+				 "0": "deepest",
+				 "1": "deepest"
 				}
 	}
-	The meaning of this example is that on the first side we unroll the first recursive call (<#0>) one
+	The meaning of this example is that on the first side we unroll the first recursive call ("0") one
 	time, and in the second recursive we unroll its first recursive call one time and the third 
 	recursive call one time.
 	On the second side we unroll only the second recursive call one time.
@@ -552,5 +553,5 @@ std::string RVCommands::run_basecase_precondition_generation(const std::string f
 std::string RVCommands::run_sync_unrolling_generation(const std::string file_path)
 {
 	//TODO - this is a stub, change with real call to CBMC and parse the data. 
-	return "{\"side0\":{0:{}},\"side1\":{}}";
+	return "{\"side0\":{\"0\":{\"0\":\"deepest\",\"1\":\"deepest\"},\"1\":\"deepest\"},\"side1\":{\"0\":\"deepest\",\"1\":\"deepest\",\"2\":\"deepest\"}}";
 }
