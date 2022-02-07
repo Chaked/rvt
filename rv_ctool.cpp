@@ -167,7 +167,21 @@ bool RVCtool::expr_is_rv_get_call( Expression* expr )
 	}
 } 
 
-bool RVCtool::func_is_rv_get( std::string funcName ) 
+void RVCtool::add_new_parameter_to_function_definition(FunctionDef* func_def, BaseType* new_param_type, const std::string& new_param_name, Statement* global_statement)
+{
+	Decl* d = new Decl();
+
+	d->name = new Symbol();
+	d->name->name = new_param_name;
+	d->form = new BaseType(*new_param_type);
+
+	((FunctionType*)func_def->decl->form)->addArg(d);
+
+	update_declaration(d, func_def->decl->name->name, global_statement);
+
+}
+
+bool RVCtool::func_is_rv_get( std::string funcName )
 {
 	return funcName == "rvs0_rv_getint" || funcName == "rvs1_rv_getint" || funcName == "rvs0_rv_getchar" || funcName == "rvs1_rv_getchar";
 }

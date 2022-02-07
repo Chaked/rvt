@@ -99,6 +99,7 @@ class RVCtool
 	static void add_cprover_assume_for_parameter( FunctionDef* st, std::string parameterName ) ;
 	static void get_rv_get_calls( Block* st, std::vector<BinaryExpr*>* rv_get_assign_exprs, std::vector<ConstantType>* rv_get_types_out ) ;
 	static void add_new_parameters_to_function_definition( FunctionDef* st, std::vector<ConstantType>* types, std::vector<std::string>* new_parameter_names_out ) ;
+    static void add_new_parameter_to_function_definition(FunctionDef* st, BaseType* new_param_type, const std::string& new_param_name, Statement* global_statement);
 	static bool func_is_rv_get( std::string funcName ) ;
 	static void replace_rv_get_calls( FunctionDef* st, Block* param2, Statement* global_statement ) ;
 	static bool expr_is_rv_get_call( Expression* expr ) ;

@@ -13,13 +13,13 @@ class RVTextualUnroller :
 	public RVWalk
 {
 public:
-	enum model_checker { CBMC, PATH_CRAWLER, KLEE };
+	enum ModelChecker { CBMC, PATH_CRAWLER, KLEE };
 
-	RVTextualUnroller(Project* _tree, bool call_uf = false, model_checker model = CBMC );
+	RVTextualUnroller(Project* _tree, bool call_uf = false, ModelChecker model = CBMC );
 	virtual ~RVTextualUnroller();
 	void add_unrolling_functions(const std::string& pair_name, int unrolling_threshold);
 	void add_unrolling_functions(const std::string& func_name, const int side, const std::string& sync_unrolling);
-
+	void addAssumptions(const std::string& func_name, const std::string& assumption);
 
 	void modifyOriginalFunction(FunctionDef* def, int unrolling_threshold);
 
@@ -40,11 +40,12 @@ public:
 	virtual bool process(Symbol* it);
 	bool arithmeticAbstraction(Statement* st);
 	std::string extract_uf_function_name(const std::string& pair_name);
+	static const ModelChecker modeToModel(const RVSemChecker::FileGenerationMode mode);
 private:
 	Project* parsetree;
 
 	bool call_uf;
-	model_checker model;
+	ModelChecker model;
 
 	string curFunc;
 	string curPostFix;
@@ -62,4 +63,6 @@ private:
 	void look_for_rec_call_in_expression_and_replace(Expression* parentExpr, const std::string& original_name, const int call_location_to_replace, const std::string& redirect_to, int& loc);
 
 	void check_and_replace_rec_call(Expression* parentExpr, const std::string& original_name, const int call_location_to_replace, const std::string& redirect_to, int& loc);
+
+	const string modelAssumeStatement();
 };

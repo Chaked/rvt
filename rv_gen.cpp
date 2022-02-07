@@ -3350,7 +3350,7 @@ bool RVMainGen::gen_main_call(const RVSide& side, bool check_output)
 
 		first = false;
 	}
-
+	if(mode == RVSemChecker::SYNC_UNROLLING) temps.print(",0,-1");
 	temps.print(");\n");
 
 	return true;
@@ -3540,9 +3540,9 @@ void RVMainGen::gen_premain_assumptions()
 		break;
 	case RVSemChecker::BASECASE_PROOF: {// Uses KLEE
 		string side_assumption[2];
-		side_assumption[0] = "(" + assumptions[0][RVSemChecker::Cases::GAPCASE] + ")";
+		side_assumption[0] = "(" + assumptions[0][RVSemChecker::GAPCASE] + ")";
 		side_assumption[0] = adjust_var_names(side_assumption[0], 0);
-		side_assumption[1] = "(" + assumptions[1][RVSemChecker::Cases::GAPCASE] + ")";
+		side_assumption[1] = "(" + assumptions[1][RVSemChecker::GAPCASE] + ")";
 		side_assumption[1] = adjust_var_names(side_assumption[1], 1);
 		temps.print("klee_assume(" + side_assumption[0] + ");\n");
 		temps.print(" klee_assume(" + side_assumption[1] + ");\n");
@@ -3550,9 +3550,9 @@ void RVMainGen::gen_premain_assumptions()
 	}
 	case RVSemChecker::BASECASE_PRECONDITION: {// Uses PathCrawler
 		string side_assumption[2];
-		side_assumption[0] = "((" + assumptions[0][RVSemChecker::Cases::BASECASE] + ") || (" + assumptions[0][RVSemChecker::Cases::STEPCASE] + "))";
+		side_assumption[0] = "((" + assumptions[0][RVSemChecker::BASECASE] + ") || (" + assumptions[0][RVSemChecker::STEPCASE] + "))";
 		side_assumption[0] = adjust_var_names(side_assumption[0], 0);
-		side_assumption[1] = "((" + assumptions[1][RVSemChecker::Cases::BASECASE] + ") || (" + assumptions[1][RVSemChecker::Cases::STEPCASE] + "))";
+		side_assumption[1] = "((" + assumptions[1][RVSemChecker::BASECASE] + ") || (" + assumptions[1][RVSemChecker::STEPCASE] + "))";
 		side_assumption[1] = adjust_var_names(side_assumption[1], 1);
 		temps.print("pathcrawler_assume(" + side_assumption[0] + ");\n");
 		temps.print(" pathcrawler_assume(" + side_assumption[1] + ");\n");
@@ -3560,9 +3560,9 @@ void RVMainGen::gen_premain_assumptions()
 	}
 	case RVSemChecker::STEPCASE_PROOF: {
 		string side_assumption[2];
-		side_assumption[0] = "(!(" + assumptions[0][RVSemChecker::Cases::GAPCASE] + ") || (" + assumptions[0][RVSemChecker::Cases::STEPCASE] + "))";
+		side_assumption[0] = "(!(" + assumptions[0][RVSemChecker::GAPCASE] + ") || (" + assumptions[0][RVSemChecker::STEPCASE] + "))";
 		side_assumption[0] = adjust_var_names(side_assumption[0], 0);
-		side_assumption[1] = "(!(" + assumptions[1][RVSemChecker::Cases::GAPCASE] + ") || (" + assumptions[1][RVSemChecker::Cases::STEPCASE] + "))";
+		side_assumption[1] = "(!(" + assumptions[1][RVSemChecker::GAPCASE] + ") || (" + assumptions[1][RVSemChecker::STEPCASE] + "))";
 		side_assumption[1] = adjust_var_names(side_assumption[1], 1);
 		temps.print("__CPROVER_assume(" + side_assumption[0] + ");\n");
 		temps.print(" __CPROVER_assume(" + side_assumption[1] + ");\n");

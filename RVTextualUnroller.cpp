@@ -2,8 +2,8 @@
 
 
 
-RVTextualUnroller::RVTextualUnroller(Project* _tree, bool _call_uf, model_checker _model)
-	: RVWalk(/*decl_to_symbol =*/ true), parsetree(_tree), call_uf(_call_uf),model(_model) {
+RVTextualUnroller::RVTextualUnroller(Project* _tree, bool _call_uf, ModelChecker _model)
+	: RVWalk(/*decl_to_symbol =*/ true), parsetree(_tree), call_uf(_call_uf), model(_model) {
 	found = false;
 	granular_process = false;
 }
@@ -27,7 +27,7 @@ void RVTextualUnroller::add_unrolling_functions(const std::string& func_name, co
 		rv_errstrm << "Failed to parse" << reader.getFormattedErrorMessages();
 		return;
 	}
-	
+
 	string side_key = side == 0 ? "side0" : "side1";
 	Json::Value unrolling = root.get(side_key, "NaN");
 	if (unrolling.isString() && !unrolling.asString().compare("NaN")) {
@@ -40,6 +40,22 @@ void RVTextualUnroller::add_unrolling_functions(const std::string& func_name, co
 	// Craete the deepest duplications
 	FunctionDef* deepest_def = create_deepest_dup(original_def, func_name);
 	get_glob_stemnt(parsetree)->insertBeforeTransUnit(deepest_def, parsetree->Parse_TOS->transUnit);
+}
+
+void RVTextualUnroller::addAssumptions(const std::string& func_name, const std::string& assumption)
+{
+	FunctionDef* def = RVCtool::lookup_function(func_name, parsetree)->u2FunctionDef;
+	// Create the assume symbol
+	Symbol* assumeStmnt = new Symbol();
+	assumeStmnt->name = modelAssumeStatement();
+	// Create the assumption itself. 
+	Symbol* assumeSymbol = new Symbol();
+	assumeSymbol->name = assumption;
+	// Create the assumption line
+	FunctionCall* call_assume = new FunctionCall(new Variable(assumeStmnt, def->location), def->location);
+	call_assume->addArg(new Variable(assumeSymbol, def->location));
+	// Add it to the begininng of the function
+	def->head->insertBefore(new ExpressionStemnt(call_assume, def->location), def);
 }
 
 void RVTextualUnroller::add_unrolling_functions(const std::string& pair_name, int unrolling_threshold)
@@ -107,7 +123,7 @@ FunctionDef* RVTextualUnroller::create_unrolling_iteration_dup(FunctionDef* def,
 	ss << funcName << "_unroll_" << i;
 	unroll_i->decl->name->name = ss.str();
 
-	if(unrolling_threshold > -1) adjustFunctionCalls(unroll_i, i, unrolling_threshold, funcName);
+	if (unrolling_threshold > -1) adjustFunctionCalls(unroll_i, i, unrolling_threshold, funcName);
 
 	return unroll_i;
 }
@@ -146,19 +162,19 @@ void RVTextualUnroller::adjustFunctionCalls(FunctionDef* func_def, string funcNa
 }
 
 bool RVTextualUnroller::process(Symbol* it) {
-	
-		if (it->name.compare(curFunc) == 0 || it->name.compare(curFuncUf) == 0) {
-			if (granular_process) {
-				// We want to change only the next instance that wasn't changed already.
-				if (!found) {
-					it->name = curPostFix;
-					found = true;
-				}
-			}
-			else {
+
+	if (it->name.compare(curFunc) == 0 || it->name.compare(curFuncUf) == 0) {
+		if (granular_process) {
+			// We want to change only the next instance that wasn't changed already.
+			if (!found) {
 				it->name = curPostFix;
+				found = true;
 			}
 		}
+		else {
+			it->name = curPostFix;
+		}
+	}
 	return true;
 }
 
@@ -185,24 +201,39 @@ std::string RVTextualUnroller::extract_uf_function_name(const std::string& pair_
 	return result;
 }
 
-void RVTextualUnroller::create_assume_false_deep_func(FunctionDef* deep)
+const RVTextualUnroller::ModelChecker RVTextualUnroller::modeToModel(const RVSemChecker::FileGenerationMode mode)
 {
-	Symbol* assumeSymbol = new Symbol();
+	switch (mode)
+	{
+	case RVSemChecker::STEPCASE_PROOF:
+	case RVSemChecker::SYNC_UNROLLING: return RVTextualUnroller::CBMC;
+	case RVSemChecker::GET_ALL_PATHS:
+	case RVSemChecker::BASECASE_PRECONDITION: return RVTextualUnroller::PATH_CRAWLER;
+	case RVSemChecker::BASECASE_PROOF: return RVTextualUnroller::KLEE;
+	default:
+		break;
+	}
+}
+
+const string RVTextualUnroller::modelAssumeStatement() {
 	switch (model)
 	{
 	case RVTextualUnroller::CBMC:
-		assumeSymbol->name = "__CPROVER_assume";
-		break;
+		return "__CPROVER_assume";
 	case RVTextualUnroller::PATH_CRAWLER:
-		assumeSymbol->name = "pathcrawler_assume";
-		break;
+		return  "pathcrawler_assume";
 	case RVTextualUnroller::KLEE:
-		assumeSymbol->name = "klee_assume";
-		break;
+		return "klee_assume";
 	default:
 		rv_errstrm << "**  Error: Given model in create_assume_false_deep_func is not on list: " << model << "\n";
-		return;
+		return NULL;
 	}
+}
+
+void RVTextualUnroller::create_assume_false_deep_func(FunctionDef* deep)
+{
+	Symbol* assumeSymbol = new Symbol();
+	assumeSymbol->name = modelAssumeStatement();
 
 	FunctionCall* s = new FunctionCall(new Variable(assumeSymbol, deep->location), deep->location);
 
@@ -334,11 +365,4 @@ void RVTextualUnroller::check_and_replace_rec_call(Expression* expr, const std::
 		look_for_rec_call_in_expression_and_replace(expr, original_name, call_location_to_replace, redirect_to, loc);
 	}
 }
-
-
-
-
-
-
-
 

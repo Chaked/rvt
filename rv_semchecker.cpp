@@ -227,7 +227,7 @@ std::string RVSemChecker::getBaseCasePrecondition(const RVFuncPair* pfp, const s
 
 std::string RVSemChecker::generateSyncUnrolling(const RVFuncPair* pfp, const std::string side_paths[2], const std::string assumptions[2][3])
 {
-	string file_path = createSyncUnrollingFile(side_paths, assumptions);
+	string file_path = createVerificationTask(pfp,side_paths,assumptions,SYNC_UNROLLING,"");
 	/*if (file_path.empty())
 		return "";*/// Return this when the func bellow is no longer a stub
 	return rv_commands.run_sync_unrolling_generation(file_path);
@@ -269,11 +269,13 @@ const std::string RVSemChecker::generateSuffix(const FileGenerationMode mode)
 	case BASECASE_PRECONDITION: return "bc_cond.pc";
 	case BASECASE_PROOF: return "bc_proof.klee";
 	case STEPCASE_PROOF: return "rv";
+	case SYNC_UNROLLING: return "su.rv";
 	default:
 		rv_errstrm << "received unknown FileGenerationMode:" << mode;
 		return NULL;
 	}
 }
+
 
 
 bool RVSemChecker::generate_output(const std::string& fname, const std::string& pair_name, std::string side0_fpath, std::string side1_fpath)
@@ -392,7 +394,7 @@ bool RVSemChecker::generate_output(const std::string& fname, const std::string& 
 	ufgen->setMain(this);
 
 	/* print all global decelerations: */
-	if (!print_global_decls(ren[0], ren[1])) {
+	if (!print_global_decls(ren[0], ren[1], NO_CS_PART_EQ)) {
 		m_temps.close(discharger);
 		return false;
 	}
@@ -509,7 +511,7 @@ void RVSemChecker::start_generation(bool gen_channels)
 	}
 }
 
-bool RVSemChecker::print_global_decls(RVRenameTree* ren0, RVRenameTree* ren1)
+bool RVSemChecker::print_global_decls(RVRenameTree* ren0, RVRenameTree* ren1,FileGenerationMode mode)
 {
 	CHK_NULL1(ren0, "RVMain::print_global_decls()");
 	CHK_NULL1(ren1, "RVMain::print_global_decls()");
@@ -521,13 +523,16 @@ bool RVSemChecker::print_global_decls(RVRenameTree* ren0, RVRenameTree* ren1)
 		ret = ren0->print_mutual_global_declarations(m_temps, get_all_uf_names(), mutual_term_check) && ret;
 	}
 
+	if (mode == NO_CS_PART_EQ || mode == UNDEFINED) {
+		string s = GLOBAL_BASECASE_FALG_NAME;
+		m_temps.print(UNROLLING_GLOBAL_VARIABLES_START);
+		m_temps.print("int " + s + " = 0;\n");
 
-	string s = GLOBAL_BASECASE_FALG_NAME;
-	m_temps.print(UNROLLING_GLOBAL_VARIABLES_START);
-	m_temps.print("int " + s + " = 0;\n");
-
-	m_temps.print(UNROLLING_GLOBAL_VARIABLES_END);
-
+		m_temps.print(UNROLLING_GLOBAL_VARIABLES_END);
+	}
+	if(mode == SYNC_UNROLLING) {
+		printRecordingArraysAndSize(ren0, ren1);
+	}
 
 
 	m_temps.print("\n/*** global declarations side 0: ***/\n");
@@ -739,20 +744,33 @@ std::string RVSemChecker::createVerificationTask(const RVFuncPair* pfp, const st
 		keep_all_code = false;
 		return "";
 	}
-
+	if (sync_unrolling.empty() && mode == BASECASE_PRECONDITION) {
+		// This is invoked on the first time basecase precondition is invoked - for generating the sync unrolling base case precondition 
+		blockSide(0, pfp->side_name[0], ren);
+		blockSide(1, pfp->side_name[1], ren);
+		m_temps.flush();
+	}
+	if (sync_unrolling.empty() && mode == SYNC_UNROLLING) {
+		blockBaseCase(pfp, ren, assumptions);
+		addNonDetRecording(pfp, ren);
+		addDepthAndLoc(pfp,ren);
+		m_temps.flush();
+	}
+	
 	if (!sync_unrolling.empty() && mode != BASECASE_PROOF) {
 		unrollSide(0, pfp->side_name[0], ren, sync_unrolling, mode);
 		unrollSide(1, pfp->side_name[1], ren, sync_unrolling, mode);
 		m_temps.flush();
 	}
 
-	RVArithConverter* conv0 = new RVArithConverter(ren[0]->parsetree);
-	conv0->convert_abstract_arithmetics_to_concrete();
-	RVArithConverter* conv1 = new RVArithConverter(ren[1]->parsetree);
-	conv1->convert_abstract_arithmetics_to_concrete();
+
+	//RVArithConverter* conv0 = new RVArithConverter(ren[0]->parsetree);
+	//conv0->convert_abstract_arithmetics_to_concrete();
+	//RVArithConverter* conv1 = new RVArithConverter(ren[1]->parsetree);
+	//conv1->convert_abstract_arithmetics_to_concrete();
 
 
-	if (!print_global_decls(ren[0], ren[1])) {
+	if (!print_global_decls(ren[0], ren[1],mode)) {
 		rv_errstrm << "Failed printing globals\n";
 		keep_all_code = false;
 		return "";
@@ -764,7 +782,7 @@ std::string RVSemChecker::createVerificationTask(const RVFuncPair* pfp, const st
 		keep_all_code = false;
 		return "";
 	}
-	if (mode == BASECASE_PROOF || mode == STEPCASE_PROOF) {
+	if (mode == BASECASE_PROOF || mode == STEPCASE_PROOF || mode == SYNC_UNROLLING) {
 		//Generating the main function
 		m_temps.print("  /* now starting main */\n");
 		m_temps.gen_main_head();
@@ -825,7 +843,7 @@ bool RVSemChecker::createBaseCaseTestFile(const std::string& pair_name, std::str
 	conv1->convert_abstract_arithmetics_to_concrete();
 
 
-	if (!print_global_decls(ren[0], ren[1])) {
+	if (!print_global_decls(ren[0], ren[1], NO_CS_PART_EQ)) {
 		rv_errstrm << "Failed printing globals\n";
 		return false;
 	}
@@ -878,7 +896,7 @@ void RVSemChecker::unrollSide(int side, const std::string& func_name, RVRenameTr
 {
 	stringstream ss;
 	ss << "chk" << side << "_" << func_name;
-	RVTextualUnroller::model_checker model = mode == STEPCASE_PROOF ? RVTextualUnroller::CBMC : mode == BASECASE_PROOF ? RVTextualUnroller::KLEE : RVTextualUnroller::PATH_CRAWLER;
+	RVTextualUnroller::ModelChecker model = RVTextualUnroller::modeToModel(mode);
 	RVTextualUnroller* textualUnroller = new RVTextualUnroller(ren[side]->parsetree, mode == STEPCASE_PROOF, model);
 	textualUnroller->add_unrolling_functions(ss.str(), side, sync_unrolling);
 }
@@ -889,6 +907,74 @@ void RVSemChecker::blockSide(int side, const std::string& pair_name, RVRenameTre
 	ss << "chk" << side << "_" << pair_name;
 	RVTextualUnroller* textualUnroller = new RVTextualUnroller(ren[side]->parsetree, false, RVTextualUnroller::PATH_CRAWLER);
 	textualUnroller->add_unrolling_functions(ss.str(), 0);
+}
+
+void RVSemChecker::blockBaseCase(const RVFuncPair* pfp, RVRenameTree* ren[2], const std::string assumptions[2][3])
+{
+
+	for (int side = 0; side < 2; side++)
+	{
+		stringstream ss;
+		ss << "chk" << side << "_" << pfp->side_name[side];
+		RVTextualUnroller* textualUnroller = new RVTextualUnroller(ren[side]->parsetree, false, RVTextualUnroller::CBMC);
+		textualUnroller->addAssumptions(ss.str(), "!("+assumptions[side][BASECASE]+")");
+	}
+}
+
+void RVSemChecker::addNonDetRecording(const RVFuncPair* pfp, RVRenameTree* ren[2])
+{
+	
+	/**
+	get proto from function_lookup with pfp->side_name
+	for (int i = 0; i < proto0->nArgs; i++) {
+		Decl* decl0 = proto0->args[i]->dup();
+		Decl* decl1 = proto1->args[i]->dup();
+
+		unnamed_arg(decl0, decl1, i, true);
+
+		if (decl0 && decl0->name) {
+			current_side = SIDE0;
+			add_prefix_to_type(arg_prefix[0], decl0->form);
+			gen_decl(decl0->form, arg_prefix[0], decl0->name, location);
+		}
+
+		if (decl1 && decl1->name) {
+			current_side = SIDE1;
+			add_prefix_to_type(arg_prefix[1], decl1->form);
+			gen_decl(decl1->form, arg_prefix[1], decl1->name, location);
+		}
+		// }
+		//else if(decl0 && decl0->name) { 
+		// current_side = SIDE0; // convert types to side 0 version
+		// add_prefix_to_type(arg_prefix[0], decl0->form); // adds prefixes if it is a typedef
+		// gen_decl(decl0->form, "", decl0->name);
+		//}	
+
+		delete decl0;
+		delete decl1;
+	}*/
+}
+
+void RVSemChecker::addDepthAndLoc(const RVFuncPair* pfp, RVRenameTree* ren[2])
+{
+	for (int i = 0; i < 2; i++)
+	{
+		Project* parsetree = ren[i]->parsetree;
+		stringstream ss;
+		ss << "chk" << i << "_" << pfp->side_name[i];
+		FunctionDef* func_def = RVCtool::lookup_function(ss.str(), parsetree)->u2FunctionDef;
+		RVCtool::add_new_parameter_to_function_definition(func_def, new BaseType(BT_Int), "rv" + to_string(i) + "_depth", RVCtool::get_glob_stemnt(parsetree));
+		RVCtool::add_new_parameter_to_function_definition(func_def, new BaseType(BT_Int), "rv" + to_string(i) + "_call_site", RVCtool::get_glob_stemnt(parsetree));
+	}
+}
+
+void RVSemChecker::printRecordingArraysAndSize(RVRenameTree* ren0, RVRenameTree* ren1)
+{
+	string s = GLOBAL_BASECASE_FALG_NAME;
+	m_temps.print(UNROLLING_GLOBAL_VARIABLES_START);
+	m_temps.print("int " + s + " = 0;\n");
+
+	m_temps.print(UNROLLING_GLOBAL_VARIABLES_END);
 }
 
 bool RVSemChecker::checkBaseCaseEquivalence(const std::string& pair_name, int side_unwind[2])

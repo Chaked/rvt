@@ -28,7 +28,7 @@ public:
 
 	RVCommands::ResCode check_semantic_equivalence(int f0_id, const std::set<int> idsOfUfs[2], std::string side0_fpath, std::string side1_fpath, const bool are_recursive);
 	const RVFuncPair* getMainPair(void) const { return m_mainPair; }
-	enum FileGenerationMode { GET_ALL_PATHS, BASECASE_PROOF, BASECASE_PRECONDITION,STEPCASE_PROOF, UNDEFINED };
+	enum FileGenerationMode { GET_ALL_PATHS, BASECASE_PROOF, BASECASE_PRECONDITION,STEPCASE_PROOF, SYNC_UNROLLING,UNDEFINED,NO_CS_PART_EQ };
 	enum Cases { BASECASE, GAPCASE, STEPCASE };
 
 private:
@@ -38,7 +38,7 @@ private:
 	bool generate_output(const std::string& fname, const std::string& pair_name, std::string side0_fpath, std::string side1_fpath);
 	void generate_channels();
 	void start_generation(bool gen_channels);
-	bool print_global_decls( RVRenameTree* ren0,  RVRenameTree* ren1);
+	bool print_global_decls( RVRenameTree* ren0,  RVRenameTree* ren1, FileGenerationMode mode);
 	RVRenameTree *prepare_side(const RVSide& side, const std::string& side_fpath,
 		RVFuncPair* semchk_pair, bool check_cps, bool recursive, rv_unroller* unroller);
 
@@ -57,8 +57,13 @@ private:
 
 	void unrollSide(int side, const std::string& func_name, RVRenameTree* ren[2], const string sync_unrolling, FileGenerationMode mode);
 
-
 	void blockSide(int side, const std::string& pair_name, RVRenameTree* ren[2]);
+
+	void blockBaseCase(const RVFuncPair* pfp, RVRenameTree* ren[2], const std::string assumptions[2][3]);
+	void addNonDetRecording(const RVFuncPair* pfp, RVRenameTree* ren[2]);
+	void addDepthAndLoc(const RVFuncPair* pfp, RVRenameTree* ren[2]);
+
+	void printRecordingArraysAndSize(RVRenameTree* ren0, RVRenameTree* ren1);
 
 	bool print_function_bodies(RVRenameTree * ren[2]);
 	std::string getUnrollFileName(std::string funcName, int side);
@@ -72,6 +77,8 @@ private:
 	bool proveExtendedBaseCase(const RVFuncPair* pfp, const std::string side_paths[2], const std::string assumptions[2][3], const std::string sync_unrolling);
 	bool proveStepCase(const RVFuncPair* pfp, const std::string side_paths[2], const std::string assumptions[2][3], const std::string sync_unrolling);
 	const std::string generateSuffix(const FileGenerationMode mode);
+
+
 };
 
 #endif /* RV_SEMCHECKER_H_ */
