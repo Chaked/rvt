@@ -66,3 +66,27 @@ private:
 
 	const string modelAssumeStatement();
 };
+
+class RVSyncUnroller :
+	public RVWalk {
+public:
+	 RVSyncUnroller(const string name0, const string name1, Project* p0, Project* p1);
+	virtual ~RVSyncUnroller();
+
+	void blockBaseCase(const std::string bc_assumptions[2]);
+
+	void addNonDetRecording(FunctionDef* func_defs[2]);
+
+	void addDepthAndLoc();
+
+	virtual bool process(Expression* expr);
+
+private:
+	string names[2];
+	Project * parsetrees[2];
+	string cur_func;
+	string cur_func_UF;
+	int call_site_location;
+	string depth_name;
+
+};

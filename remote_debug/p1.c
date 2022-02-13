@@ -1,5 +1,4 @@
 //Classic Fibonacci
-
 int f(int n) {
     if (n < 1) return 0;
     if (n == 1) return 1;

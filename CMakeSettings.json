@@ -31,7 +31,7 @@
       "variables": [
         {
           "name": "CMAKE_TOOLCHAIN_FILE",
-          "value": "/home/vcpkg/scripts/buildsystemsvcpkg.cmake"
+          "value": "/home/vcpkg/scripts/buildsystems/vcpkg.cmake"
         }
       ]
     }

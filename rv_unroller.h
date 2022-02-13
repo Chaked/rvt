@@ -12,6 +12,13 @@
 #define UF_PREFIX "rvs"
 #define CHECK_FUNC_PREFIX "chk"
 
+//Sync Unroller constants
+#define RECORD_ARR_PREFIX(side) "rv"+std::to_string(side)+"_rec_arr_"
+#define RECORD_SIZE_PREFIX(side) "rv"+std::to_string(side)+"_rec_size_"
+#define RECORD_THRESHOLD "50"
+#define SU_GLOBAL_DEFINITION_START "\n/*** Global variables for finding the sync unrolling ***/\n"
+#define SU_GLOBAL_DEFINITION_END "\n/*** End of global variables for finding the sync unrolling ***/\n"
+
 #include <string.h>
 #include <map>
 #include <sstream>

@@ -46,14 +46,14 @@ void RVTextualUnroller::addAssumptions(const std::string& func_name, const std::
 {
 	FunctionDef* def = RVCtool::lookup_function(func_name, parsetree)->u2FunctionDef;
 	// Create the assume symbol
-	Symbol* assumeStmnt = new Symbol();
-	assumeStmnt->name = modelAssumeStatement();
+	Symbol* assume_stmnt = new Symbol();
+	assume_stmnt->name = modelAssumeStatement();
 	// Create the assumption itself. 
-	Symbol* assumeSymbol = new Symbol();
-	assumeSymbol->name = assumption;
+	Symbol* assume_symbol = new Symbol();
+	assume_symbol->name = assumption;
 	// Create the assumption line
-	FunctionCall* call_assume = new FunctionCall(new Variable(assumeStmnt, def->location), def->location);
-	call_assume->addArg(new Variable(assumeSymbol, def->location));
+	FunctionCall* call_assume = new FunctionCall(new Variable(assume_stmnt, def->location), def->location);
+	call_assume->addArg(new Variable(assume_symbol, def->location));
 	// Add it to the begininng of the function
 	def->head->insertBefore(new ExpressionStemnt(call_assume, def->location), def);
 }
@@ -232,10 +232,10 @@ const string RVTextualUnroller::modelAssumeStatement() {
 
 void RVTextualUnroller::create_assume_false_deep_func(FunctionDef* deep)
 {
-	Symbol* assumeSymbol = new Symbol();
-	assumeSymbol->name = modelAssumeStatement();
+	Symbol* assume_symbol = new Symbol();
+	assume_symbol->name = modelAssumeStatement();
 
-	FunctionCall* s = new FunctionCall(new Variable(assumeSymbol, deep->location), deep->location);
+	FunctionCall* s = new FunctionCall(new Variable(assume_symbol, deep->location), deep->location);
 
 	switch (model)
 	{
@@ -307,7 +307,6 @@ bool RVTextualUnroller::create_granular_unrolling(const std::string& func_name, 
 	return true;
 }
 
-
 void RVTextualUnroller::redirect_recursive_call(Block* block, const std::string& original_name, const int call_location_to_replace, const std::string& redirect_to, int& loc) {
 	for (Statement* statement = block->head; statement; statement = statement->next)
 	{
@@ -366,3 +365,116 @@ void RVTextualUnroller::check_and_replace_rec_call(Expression* expr, const std::
 	}
 }
 
+RVSyncUnroller::RVSyncUnroller(const string name0, const string name1, Project* p0, Project* p1) {
+	names[0] = name0;
+	names[1] = name1;
+	parsetrees[0] = p0;
+	parsetrees[1] = p1;
+}
+RVSyncUnroller::~RVSyncUnroller() {
+
+}
+void RVSyncUnroller::blockBaseCase(const std::string bc_assumptions[2])
+{
+
+	for (int side = 0; side < 2; side++)
+	{
+		RVTextualUnroller* textualUnroller = new RVTextualUnroller(parsetrees[side], false, RVTextualUnroller::CBMC);
+		textualUnroller->addAssumptions(names[side], "!(" + bc_assumptions[side] + ")");
+	}
+}
+
+
+
+void RVSyncUnroller::addNonDetRecording(FunctionDef* func_defs[2])
+{
+	Symbol* non_det_call = new Symbol();
+	non_det_call->name = "nondet_Bool()";
+
+	for (int side = 0; side < 2; side++)
+	{
+		
+		// FunctionDef* func_def = func_defs[side]; THIS DOESN'T WORKL FOR SOME REASONS
+		
+		FunctionType* func = (FunctionType*)func_defs[side]->decl->form;
+		FunctionDef* func_def = RVCtool::lookup_function(names[side],parsetrees[side])->u2FunctionDef;
+		// This will be used later as the cond of the nonDet if. This is not realy a variable, we use Variable to parse free text.
+		Variable* non_det_cond = new Variable(non_det_call, func_def->location);
+
+		// I tried several ways to craete the then_block for the IfStemnt bellow, and nothing work. So I went the ugly way - I created the block textually, and wrapped it with whatever it took to feed the IfStemnt c'tor.
+		string then_block = "{\n";
+		for (int i = 0; i < func->nArgs; i++) {
+			string arg_name = func->args[i]->name->name;
+			string recording_array_name = RECORD_ARR_PREFIX(side) + arg_name;
+			string recorded_size_name = RECORD_SIZE_PREFIX(side) + arg_name;
+			then_block += recording_array_name + "[" + recorded_size_name + "++] = " + arg_name + ";\n";
+
+		}
+		then_block += "\n\treturn 0;\n}";
+		Symbol* then = new Symbol();
+		then->name = then_block;
+		Statement* if_non_det = new IfStemnt(non_det_cond, new ExpressionStemnt(new Variable(then, func_def->location), func_def->location), func_def->location);
+		// Add the non det if to the beginning of the function.
+		func_def->head->insertBefore(if_non_det, func_def);
+	}
+}
+
+void RVSyncUnroller::addDepthAndLoc()
+{
+	for (int side = 0; side < 2; side++)
+	{
+		Project* parsetree = parsetrees[side];
+		FunctionDef* func_def = RVCtool::lookup_function(names[side], parsetree)->u2FunctionDef;
+		depth_name = "rv" + std::to_string(side) + "_depth";
+		// First we add depth and call site location to the signatures
+		RVCtool::add_new_parameter_to_function_definition(func_def, new BaseType(BT_Int), depth_name, RVCtool::get_glob_stemnt(parsetree));
+		RVCtool::add_new_parameter_to_function_definition(func_def, new BaseType(BT_Int), "rv" + std::to_string(side) + "_call_site", RVCtool::get_glob_stemnt(parsetree));
+
+		// Now we will add depth and loc to any of the function calls
+		cur_func = names[side];
+		cur_func_UF = names[side];
+		cur_func_UF[0] = 'r';
+		cur_func_UF[1] = 'v';
+		cur_func_UF[2] = 's';
+		call_site_location = 0;
+		process_block((Block*)func_def);
+
+		// We don't actualy need the old main functions, but I could not find a way to get rid of them and CBMC demands they will be syntactically correct
+		call_site_location = -1;
+		FunctionDef* main_def = RVCtool::lookup_function("rvs"+ std::to_string(side)+"_main", parsetree)->u2FunctionDef;
+		process_block((Block*)main_def);
+
+	}
+}
+
+bool RVSyncUnroller::process(Expression* expr) {
+
+	if (expr->etype == ET_FunctionCall) {
+		FunctionCall* func_call_expr = (FunctionCall*)expr;
+		Variable* v = (Variable*)func_call_expr->function;
+		std::string func_name = v->name->name;
+		if(func_name.compare(cur_func) == 0 || func_name.compare(cur_func_UF) == 0) {
+			Symbol* depth = new Symbol;
+			Symbol* loc = new Symbol;
+			if (call_site_location == -1) {
+				// This is invoked when we call the function from outside, like from main	
+				depth->name ="0";
+				loc->name = "-1";
+			}
+			else {
+				depth->name = depth_name + "+1";
+				loc->name = std::to_string(call_site_location++);
+			}
+			func_call_expr->addArg(new Variable(depth, expr->location));
+			func_call_expr->addArg(new Variable(loc, expr->location));
+			
+		}
+	}
+	else {
+		ExprVector * sub_exprs = expr->getSubExpressions();
+		for (const auto& sub_expr : *sub_exprs) {
+			process(sub_expr);
+		}
+	}
+	return true;
+}

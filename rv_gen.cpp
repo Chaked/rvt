@@ -3350,7 +3350,7 @@ bool RVMainGen::gen_main_call(const RVSide& side, bool check_output)
 
 		first = false;
 	}
-	if(mode == RVSemChecker::SYNC_UNROLLING) temps.print(",0,-1");
+	if (mode == RVSemChecker::SYNC_UNROLLING) temps.print(",0,-1");
 	temps.print(");\n");
 
 	return true;
@@ -3396,6 +3396,38 @@ bool RVMainGen::gen_args_equality(int nItems, Decl** items0, Decl** items1, bool
 		ret = gen_item_or_struct_op(op, ctx, location) && ret;
 	}
 	return ret;
+}
+
+///<summary>
+/// This function build the post-call assumptions and assertions for the sync unrolling finder. 
+///</summary>
+bool RVMainGen::gen_sync_unroll_assert(int nItems, Decl** items[2], std::string& by)
+{
+	string assumption = "";
+	string assertion = "";
+	bool is_first = true;
+	for (int i = 0; i < nItems; i++) {
+		if (!is_first) {
+			assertion += " && ";
+			assumption += " && ";
+		}
+		else
+			is_first = false;
+
+		string arr_name[2];
+		string size_name[2];
+		for (int side = 0; side < 2; side++)
+		{
+			string arg_name = items[side][i]->name->name;
+			arr_name[side] = RECORD_ARR_PREFIX(side) + arg_name;
+			size_name[side] = RECORD_SIZE_PREFIX(side) + arg_name;
+		}
+		assertion += "!set_equal(" + arr_name[0] + ", " + size_name[0]+ ", " + arr_name[1] + ", " + size_name[1] + ")";
+		assumption += size_name[0] + " > 1 && " + size_name[1] + " > 1 ";
+
+	}
+	temps.gen_assert_su(assertion,assumption, ACT_BY);
+	return false;
 }
 
 bool RVMainGen::gen_globals_check_output()
@@ -3503,20 +3535,24 @@ void RVMainGen::gen_main(bool reach_equiv_check, int first_side_to_call)
 	else { //There is no need to compare outputs for reach-equivalence
 
 		temps.separate_assert_stream();
-
-		if (has_retvar) {
-			temps.print("\n  /* Compare return values: */ \n", temps.get_assert_strm());
-
-			/* should work OK from simple values, tokens and structs: */
-			RVGenCtx ctx(m_where, false, m_unitrv);
-			ctx.add_lane((Symbol*)NULL, proto0->subType, uf_retvar + "0", 0, "");
-			ctx.add_lane((Symbol*)NULL, proto1->subType, uf_retvar + "1", 1, "");
-			gen_item_or_struct_op(ASSERT_EQ, ctx, location);
+		if (mode == RVSemChecker::SYNC_UNROLLING) {
+			Decl** args[2] = { proto0->args, proto1->args };
+			gen_sync_unroll_assert(proto0->nArgs, args, location);
 		}
-		temps.print("\n  /* Compare output args: */ \n", temps.get_assert_strm());
-		gen_args_equality(proto0->nArgs, proto0->args, proto1->args, false);
-		gen_globals_check_output();
+		else {
+			if (has_retvar) {
+				temps.print("\n  /* Compare return values: */ \n", temps.get_assert_strm());
 
+				/* should work OK from simple values, tokens and structs: */
+				RVGenCtx ctx(m_where, false, m_unitrv);
+				ctx.add_lane((Symbol*)NULL, proto0->subType, uf_retvar + "0", 0, "");
+				ctx.add_lane((Symbol*)NULL, proto1->subType, uf_retvar + "1", 1, "");
+				gen_item_or_struct_op(ASSERT_EQ, ctx, location);
+			}
+			temps.print("\n  /* Compare output args: */ \n", temps.get_assert_strm());
+			gen_args_equality(proto0->nArgs, proto0->args, proto1->args, false);
+			gen_globals_check_output();
+		}
 		temps.print("\n  /* run each side's main() */\n");
 
 		gen_premain_assumptions();
@@ -3560,9 +3596,19 @@ void RVMainGen::gen_premain_assumptions()
 	}
 	case RVSemChecker::STEPCASE_PROOF: {
 		string side_assumption[2];
-		side_assumption[0] = "(!(" + assumptions[0][RVSemChecker::GAPCASE] + ") || (" + assumptions[0][RVSemChecker::STEPCASE] + "))";
+		side_assumption[0] = "(!(" + assumptions[0][RVSemChecker::GAPCASE] + ") && (" + assumptions[0][RVSemChecker::STEPCASE] + "))";
 		side_assumption[0] = adjust_var_names(side_assumption[0], 0);
-		side_assumption[1] = "(!(" + assumptions[1][RVSemChecker::GAPCASE] + ") || (" + assumptions[1][RVSemChecker::STEPCASE] + "))";
+		side_assumption[1] = "(!(" + assumptions[1][RVSemChecker::GAPCASE] + ") && (" + assumptions[1][RVSemChecker::STEPCASE] + "))";
+		side_assumption[1] = adjust_var_names(side_assumption[1], 1);
+		temps.print("__CPROVER_assume(" + side_assumption[0] + ");\n");
+		temps.print(" __CPROVER_assume(" + side_assumption[1] + ");\n");
+		break;
+	}
+	case RVSemChecker::SYNC_UNROLLING: {
+		string side_assumption[2];
+		side_assumption[0] = "(!(" + assumptions[0][RVSemChecker::BASECASE] + ") && (" + assumptions[0][RVSemChecker::STEPCASE] + "))";
+		side_assumption[0] = adjust_var_names(side_assumption[0], 0);
+		side_assumption[1] = "(!(" + assumptions[1][RVSemChecker::BASECASE] + ") && (" + assumptions[1][RVSemChecker::STEPCASE] + "))";
 		side_assumption[1] = adjust_var_names(side_assumption[1], 1);
 		temps.print("__CPROVER_assume(" + side_assumption[0] + ");\n");
 		temps.print(" __CPROVER_assume(" + side_assumption[1] + ");\n");
@@ -3602,7 +3648,7 @@ string RVMainGen::adjust_var_names(const string condition, int side)
 			arg_text = arg_text + arg_prefix[side] + decl->name->name;
 		}
 
-		std::regex old_var_name("\\b"+ decl->name->name +"\\b");
+		std::regex old_var_name("\\b" + decl->name->name + "\\b");
 		modified_cond = std::regex_replace(modified_cond, old_var_name, arg_text);
 	}
 	return modified_cond;

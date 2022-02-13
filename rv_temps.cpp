@@ -353,6 +353,13 @@ void RVTemp::gen_local_copy_uf(const std::string& type_text, const std::string& 
 	(*codePartStreamP) << "  " << local_name << " = " << old_name << ';' << BY(by); // assignment
 }
 
+void RVTemp::gen_assert_su(const std::string& assertion, const std::string& assumption, std::string& by) {
+	string su_assume_comment = "/* Assume we have recorded something, otherwise we will always get the empty case. */\n";
+	(*assertStreamP) << su_assume_comment << "  __CPROVER_assume( " << assumption << " );" << BY(by);
+	string su_assert_comment = "/* Assert the recordings are never equal. A counterexample will find if there is an unrolling that synchronizes the functions .*/\n";
+	(*assertStreamP) << su_assert_comment <<"  assert( " << assertion << " );" << BY(by);
+}
+
 void RVTemp::gen_assert_eq(const std::string& var0, const std::string& var1, std::string& by, bool pointer /*=false*/)
 {
 	

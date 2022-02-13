@@ -345,6 +345,7 @@ class RVMainGen : public RVGenRename
 	bool gen_main_call(const RVSide& side, bool check_output);
 	bool old_gen_args_equality(int nItems, Decl **items0, Decl **items1, bool before); //temporary
 	bool gen_args_equality(int nItems, Decl **items0, Decl **items1, bool before);
+	bool gen_sync_unroll_assert(int nItems, Decl** items[2], std::string& by);
 	bool gen_globals_check_output();
 
 	string input_assumption;
