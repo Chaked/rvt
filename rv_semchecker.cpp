@@ -230,18 +230,42 @@ std::string RVSemChecker::generateSyncUnrolling(const std::string side_paths[2],
 
 bool RVSemChecker::proveExtendedBaseCase(const std::string side_paths[2], const std::string assumptions[2][3], const std::string sync_unrolling)
 {
+	//Follow algorithm 5 in the CS_PART_EQ article
 	createVerificationTask(side_paths, assumptions, BASECASE_PROOF, sync_unrolling);
-	//Follow algorithm 5
+	
 	return false;
 }
 
 bool RVSemChecker::proveStepCase(const std::string side_paths[2], const std::string assumptions[2][3], const std::string sync_unrolling)
 {
+	//Follow algorithm 6 in the CS_PART_EQ article
 	string file_path = createVerificationTask(side_paths, assumptions, STEPCASE_PROOF, sync_unrolling);
-	if (file_path.empty())
-		return "";
-	//Follow algorithm 6
-	return false;
+	if (file_path.empty()) {
+		return false;
+	}
+	//std::string base_filename = path.substr(path.find_last_of("/\\") + 1)
+	string file_path_for_semchk = file_path.substr(0, file_path.size() - 5); // Remove the .rv.c suffix
+	file_path_for_semchk = file_path_for_semchk.substr(file_path_for_semchk.find_last_of("/") + 1); // Remove full path
+
+	bool chkres = rv_commands.run_sem_check(semchk_dir,
+		file_path_for_semchk,
+		K > 0 ? K : -1,
+		semchk_timeout,
+		m_bAbortIfUnknownCbmcErr,
+		m_c99, unitrv, mutual_term_check);
+
+	//pfp->passed_semantic_check( chkres );
+	RVSemCheckResultReporter errcode(m_current_pair, semchk_dir, file_path_for_semchk, semchk_timeout, *m_pLog);
+	errcode = rv_commands.get_result();
+	if (DBG) {
+		string resstr("was verified to be ");
+		if (chkres)
+			resstr.append("semantically equal");
+		else
+			resstr.assign("failed the semantic check");
+		rv_errstrm << DBG_INFO << "Function pair \"" << m_current_pair->name << "\" " << resstr << ".\n";
+	}
+	return chkres;
 }
 
 const std::string RVSemChecker::generateSuffix(const FileGenerationMode mode)
