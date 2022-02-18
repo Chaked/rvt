@@ -109,6 +109,8 @@ RVCommands::ResCode RVSemChecker::check_semantic_equivalence(int f0_id, const st
 		return RVCommands::ILLEGAL_ID;
 
 	if (apply_CS_PART_EQ) {
+		decision_params.pIdsOfUfs_0 = idsOfUfs;
+		decision_params.pIdsOfUfs_1 = idsOfUfs + 1;
 		if (DBG)  rv_errstrm << "Trying to apply CS_PART_EQ\n";
 		m_current_pair = pfp;
 		RVCommands::ResCode res = checkRecursiveEquivalence(idsOfUfs, side0_fpath, side1_fpath);
@@ -249,7 +251,7 @@ const std::string RVSemChecker::generateSuffix(const FileGenerationMode mode)
 	case GET_ALL_PATHS: return "get_paths.pc";
 	case BASECASE_PRECONDITION: return "bc_cond.pc";
 	case BASECASE_PROOF: return "bc_proof.klee";
-	case STEPCASE_PROOF: return "rv";
+	case STEPCASE_PROOF: return "sc_proof.rv";
 	case SYNC_UNROLLING: return "su.rv";
 	default:
 		rv_errstrm << "received unknown FileGenerationMode:" << mode;
@@ -682,7 +684,7 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 {
 	keep_all_code = true;
 	RVDischarger discharger;
-	std::string file_path = rv_commands.combineFilePath(semchk_dir, m_current_pair->side_name[0] + ".ts"+to_string(cs_ts++) + "." + generateSuffix(mode) + ".c");
+	std::string file_path = rv_commands.combineFilePath(semchk_dir, m_current_pair->side_name[0] + ".ts" + to_string(cs_ts++) + "." + generateSuffix(mode) + ".c");
 	if (!m_temps.open(discharger, file_path, false, ios_base::out)) {
 		rv_errstrm << "Unable to open m_temps for file " << m_current_pair->side_name[0] << "\n";
 		keep_all_code = false;
@@ -730,12 +732,13 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 		return "";
 	}
 	if (sync_unrolling.empty() && mode == BASECASE_PRECONDITION) {
-		// This is invoked on the first time basecase precondition is invoked - for generating the sync unrolling base case precondition 
+		/* This is invoked on the first time basecase precondition is called for generating the sync unrolling base case precondition */
 		blockSide(0, m_current_pair->side_name[0], ren);
 		blockSide(1, m_current_pair->side_name[1], ren);
 		m_temps.flush();
 	}
 	if (sync_unrolling.empty() && mode == SYNC_UNROLLING) {
+		/* This function add everything needed for the sync unrolling file */
 		addSyncUnrollAdjustments(ren, assumptions);
 		m_temps.flush();
 	}
@@ -745,7 +748,28 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 		unrollSide(1, m_current_pair->side_name[1], ren, sync_unrolling, mode);
 		m_temps.flush();
 	}
+	unique_ptr<RVUFGen> ufgen = NULL;
+	if (mode == STEPCASE_PROOF) {
+		/* decide which pairs will be generated as UFs */
+		m_mainPair = maingen.get_main_pair();
+		string aufname("");
+		rv_ufs.decide_ufs_fname(aufname, decision_params, m_mainPair);
 
+		RVFramaSum sum0(rv_parser.side_parsetree[0], &m_temps, &rv_commands);
+		sum0.start(frama);
+		RVFramaSum sum1(rv_parser.side_parsetree[1], &m_temps, &rv_commands);
+		sum1.start(frama);
+		ufgen = unique_ptr<RVUFGen>(new RVUFGen(m_temps, sum0, sum1, false));
+
+		ufgen->set_unitrv(unitrv);
+		ufgen->set_rens(rv_parser.side_parsetree, ren);
+		ufgen->set_ubs_depth(ubs_depth_k);
+		ufgen->set_look_back(ufs_look_back);
+		ufgen->set_read_only_globals(read_only_globals);
+		ufgen->set_is_mutual_termination_tokens_created(false);
+		ufgen->set_is_mutual_termination_set(mutual_term_check);
+		ufgen->setMain(this);
+	}
 
 	if (!print_global_decls(ren, mode)) {
 		rv_errstrm << "Failed printing globals\n";
@@ -759,6 +783,12 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 		keep_all_code = false;
 		return "";
 	}
+
+	if (mode == STEPCASE_PROOF) {
+		ufgen->gen_ufs(decision_params.allow_cps_in_ufs); // makes equivalent descendants uninterpreted.
+		ufgen->gen_one_uf(semchk_pair, decision_params.allow_cps_in_ufs, true); // makes a recursive call uninterpreted.
+	}
+
 	if (mode == BASECASE_PROOF || mode == STEPCASE_PROOF || mode == SYNC_UNROLLING) {
 		//Generating the main function
 		m_temps.print("  /* now starting main */\n");
@@ -867,7 +897,6 @@ const std::string RVSemChecker::getRVname(const std::string name, const int side
 }
 
 
-
 void RVSemChecker::unrollSide(int side, const std::string& pair_name, RVRenameTree* ren[2], int threshold, bool call_uf)
 {
 	RVTextualUnroller* textualUnroller = new RVTextualUnroller(ren[side]->parsetree, call_uf);
@@ -905,7 +934,7 @@ void RVSemChecker::printRecordingArraysAndSize(RVRenameTree* ren[2])
 		for (int i = 0; i < func->nArgs; i++) {
 			string arg_name = func->args[i]->name->name;
 			std::ostringstream type_strm;
-			func->args[i]->form->printBase(type_strm,0);
+			func->args[i]->form->printBase(type_strm, 0);
 			string arg_type = type_strm.str();
 			string recording_array_name = RECORD_ARR_PREFIX(side) + arg_name;
 			string recorded_size_name = RECORD_SIZE_PREFIX(side) + arg_name;

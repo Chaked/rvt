@@ -76,6 +76,7 @@ private:
 	bool proveStepCase(const std::string side_paths[2], const std::string assumptions[2][3], const std::string sync_unrolling);
 	const std::string generateSuffix(const FileGenerationMode mode);
 	const std::string getRVname(const std::string name, const int side);
+
 	int cs_ts; // This is a timestamp counter for files generated fo the CS_PART_EQ proof
 
 };
