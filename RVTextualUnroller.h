@@ -14,8 +14,9 @@ class RVTextualUnroller :
 {
 public:
 	enum ModelChecker { CBMC, PATH_CRAWLER, KLEE };
+	enum DeepestMode { ASSUME_FALSE, CALL_UF, EMPTY_UNROLL, UNDEFINED};
 
-	RVTextualUnroller(Project* _tree, bool call_uf = false, ModelChecker model = CBMC );
+	RVTextualUnroller(Project* _tree, DeepestMode deepest_mode = ASSUME_FALSE, ModelChecker model = CBMC );
 	virtual ~RVTextualUnroller();
 	void add_unrolling_functions(const std::string& pair_name, int unrolling_threshold);
 	void add_unrolling_functions(const std::string& func_name, const int side, const std::string& sync_unrolling);
@@ -31,6 +32,7 @@ public:
 	bool create_granular_unrolling(const std::string& func_name, const Json::Value& root, unsigned short depth);
 
 	void create_assume_false_deep_func(FunctionDef* deep);
+	void create_empty_deep_func(FunctionDef* deep);
 
 	void print_all(RVTemp& m_temps);
 	FunctionDef* create_unrolling_iteration_dup(FunctionDef* def, int i, int unrolling_threshold);
@@ -41,10 +43,11 @@ public:
 	bool arithmeticAbstraction(Statement* st);
 	std::string extract_uf_function_name(const std::string& pair_name);
 	static const ModelChecker modeToModel(const RVSemChecker::FileGenerationMode mode);
+	static const DeepestMode modeToDeepestMode(const RVSemChecker::FileGenerationMode mode);
 private:
 	Project* parsetree;
 
-	bool call_uf;
+	DeepestMode deepest_mode;
 	ModelChecker model;
 
 	string curFunc;

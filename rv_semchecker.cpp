@@ -755,10 +755,10 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 		keep_all_code = false;
 		return "";
 	}
-	if (sync_unrolling.empty() && mode == BASECASE_PRECONDITION) {
+	if (sync_unrolling.empty() && (mode == BASECASE_PRECONDITION || mode == GET_ALL_PATHS)) {
 		/* This is invoked on the first time basecase precondition is called for generating the sync unrolling base case precondition */
-		blockSide(0, m_current_pair->side_name[0], ren);
-		blockSide(1, m_current_pair->side_name[1], ren);
+		blockSide(0, m_current_pair->side_name[0], ren,mode);
+		blockSide(1, m_current_pair->side_name[1], ren, mode);
 		m_temps.flush();
 	}
 	if (sync_unrolling.empty() && mode == SYNC_UNROLLING) {
@@ -767,7 +767,7 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 		m_temps.flush();
 	}
 
-	if (!sync_unrolling.empty() && mode != BASECASE_PROOF) {
+	if (!sync_unrolling.empty() && (mode == BASECASE_PRECONDITION || mode == STEPCASE_PROOF)) {
 		unrollSide(0, m_current_pair->side_name[0], ren, sync_unrolling, mode);
 		unrollSide(1, m_current_pair->side_name[1], ren, sync_unrolling, mode);
 		m_temps.flush();
@@ -923,20 +923,23 @@ const std::string RVSemChecker::getRVname(const std::string name, const int side
 
 void RVSemChecker::unrollSide(int side, const std::string& pair_name, RVRenameTree* ren[2], int threshold, bool call_uf)
 {
-	RVTextualUnroller* textualUnroller = new RVTextualUnroller(ren[side]->parsetree, call_uf);
+	RVTextualUnroller::DeepestMode deepest_mode = call_uf? RVTextualUnroller::CALL_UF: RVTextualUnroller::ASSUME_FALSE;
+	RVTextualUnroller* textualUnroller = new RVTextualUnroller(ren[side]->parsetree, deepest_mode);
 	textualUnroller->add_unrolling_functions(getRVname(pair_name, side), threshold);
 }
 
 void RVSemChecker::unrollSide(int side, const std::string& func_name, RVRenameTree* ren[2], const string sync_unrolling, FileGenerationMode mode)
-{
+{ 
+	RVTextualUnroller::DeepestMode deepest_mode = RVTextualUnroller::modeToDeepestMode(mode);
 	RVTextualUnroller::ModelChecker model = RVTextualUnroller::modeToModel(mode);
-	RVTextualUnroller* textualUnroller = new RVTextualUnroller(ren[side]->parsetree, mode == STEPCASE_PROOF, model);
+	RVTextualUnroller* textualUnroller = new RVTextualUnroller(ren[side]->parsetree, deepest_mode, model);
 	textualUnroller->add_unrolling_functions(getRVname(func_name, side), side, sync_unrolling);
 }
 
-void RVSemChecker::blockSide(int side, const std::string& pair_name, RVRenameTree* ren[2])
+void RVSemChecker::blockSide(int side, const std::string& pair_name, RVRenameTree* ren[2], const FileGenerationMode mode)
 {
-	RVTextualUnroller* textualUnroller = new RVTextualUnroller(ren[side]->parsetree, false, RVTextualUnroller::PATH_CRAWLER);
+	RVTextualUnroller::DeepestMode deepest_mode = RVTextualUnroller::modeToDeepestMode(mode);
+	RVTextualUnroller* textualUnroller = new RVTextualUnroller(ren[side]->parsetree, deepest_mode, RVTextualUnroller::PATH_CRAWLER);
 	textualUnroller->add_unrolling_functions(getRVname(pair_name, side), 0);
 }
 

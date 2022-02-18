@@ -508,8 +508,8 @@ std::list<std::string>* RVCommands::run_path_predicates_generation(const std::st
 	}
 	else {
 		pps->push_back("n<1");
-		pps->push_back("n>=1 && n!=1 && n!=2 && (n % 2)==0");
-		pps->push_back("n>=1 && n!=1 && n!=2 && (n % 2)!=0");
+		pps->push_back("n>=1 && n!=1 && n!=2 && switch_mode!=0");
+		pps->push_back("n>=1 && n!=1 && n!=2 && switch_mode==0");
 		pps->push_back("n>=1 && n!=1 && n==2"); 
 		pps->push_back("n>=1 && n==1");
 	}

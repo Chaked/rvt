@@ -58,7 +58,7 @@ private:
 
 	void unrollSide(int side, const std::string& func_name, RVRenameTree* ren[2], const string sync_unrolling, FileGenerationMode mode);
 
-	void blockSide(int side, const std::string& pair_name, RVRenameTree* ren[2]);
+	void blockSide(int side, const std::string& pair_name, RVRenameTree* ren[2], const FileGenerationMode mode);
 
 	void addSyncUnrollAdjustments(RVRenameTree* ren[2], const std::string assumptions[2][3]);
 

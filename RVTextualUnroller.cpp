@@ -2,8 +2,8 @@
 
 
 
-RVTextualUnroller::RVTextualUnroller(Project* _tree, bool _call_uf, ModelChecker _model)
-	: RVWalk(/*decl_to_symbol =*/ true), parsetree(_tree), call_uf(_call_uf), model(_model) {
+RVTextualUnroller::RVTextualUnroller(Project* _tree, DeepestMode _deepest_mode, ModelChecker _model)
+	: RVWalk(/*decl_to_symbol =*/ true), parsetree(_tree), deepest_mode(_deepest_mode), model(_model) {
 	found = false;
 	granular_process = false;
 }
@@ -96,14 +96,13 @@ FunctionDef* RVTextualUnroller::create_deepest_dup(const FunctionDef* def, const
 {
 	FunctionDef* deep = (FunctionDef*)def->dup();
 
-	if (call_uf) {
-		create_uf_deep_func(pair_name, def, deep);
-
+	switch (deepest_mode) {
+	case CALL_UF:create_uf_deep_func(pair_name, def, deep); break;
+	case ASSUME_FALSE: create_assume_false_deep_func(deep); break;
+	case EMPTY_UNROLL: create_empty_deep_func(deep); break;
 	}
-	else {
-		create_assume_false_deep_func(deep);
 
-	}
+	
 	deep->decl->name->name += "_deepest";
 	return deep;
 
@@ -215,6 +214,19 @@ const RVTextualUnroller::ModelChecker RVTextualUnroller::modeToModel(const RVSem
 	}
 }
 
+const RVTextualUnroller::DeepestMode RVTextualUnroller::modeToDeepestMode(const RVSemChecker::FileGenerationMode mode)
+{
+	switch (mode)
+	{
+	case RVSemChecker::STEPCASE_PROOF: return CALL_UF;
+	case RVSemChecker::BASECASE_PRECONDITION: return ASSUME_FALSE;
+	case RVSemChecker::GET_ALL_PATHS: return EMPTY_UNROLL;
+	default:
+		break;
+	}
+	return ASSUME_FALSE;
+}
+
 const string RVTextualUnroller::modelAssumeStatement() {
 	switch (model)
 	{
@@ -253,6 +265,11 @@ void RVTextualUnroller::create_assume_false_deep_func(FunctionDef* deep)
 	}
 
 	deep->head = new ExpressionStemnt(s, deep->location);
+}
+
+void RVTextualUnroller::create_empty_deep_func(FunctionDef* deep)
+{
+	deep->head = new ReturnStemnt(new IntConstant(0, false, deep->location), deep->location);
 }
 
 void RVTextualUnroller::create_uf_deep_func(const std::string& pair_name, const FunctionDef* def, FunctionDef* deep)
@@ -374,12 +391,13 @@ RVSyncUnroller::RVSyncUnroller(const string name0, const string name1, Project* 
 RVSyncUnroller::~RVSyncUnroller() {
 
 }
+
 void RVSyncUnroller::blockBaseCase(const std::string bc_assumptions[2])
 {
 
 	for (int side = 0; side < 2; side++)
 	{
-		RVTextualUnroller* textualUnroller = new RVTextualUnroller(parsetrees[side], false, RVTextualUnroller::CBMC);
+		RVTextualUnroller* textualUnroller = new RVTextualUnroller(parsetrees[side], RVTextualUnroller::UNDEFINED, RVTextualUnroller::CBMC);
 		textualUnroller->addAssumptions(names[side], "!(" + bc_assumptions[side] + ")");
 	}
 }
