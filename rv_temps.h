@@ -65,6 +65,7 @@ class RVTemp : public RVIDischargee
 	 void gen_safe_alloc(const std::string& var, const std::string& type_text, std::string& by);
 	 void gen_local_copy_uf(const std::string& type_text, const std::string& local_name, const std::string& old_name,  std::string& by, bool pointer=false);
      void gen_assert_su(const std::string& assertion, const std::string& assumption, std::string& by);
+     void gen_false_assert(std::string& by);
 //     void gen_local_copy(const std::string& type_text, const std::string& local_name, const std::string& old_name, std::string& by, bool pointer = false);
 //     void gen_take_addr(const std::string& pointer_var, const std::string& addr_var);
      void gen_copy_val(const std::string& v0, const std::string& v1, std::string& by, bool pointer = false);

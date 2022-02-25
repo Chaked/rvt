@@ -190,11 +190,12 @@ RVCommands::ResCode RVSemChecker::checkRecursiveEquivalence(const std::set<int> 
 		for (const string& pp1 : *paths_predicates[1]) {
 			assumptions[0][STEPCASE] = pp0;
 			assumptions[1][STEPCASE] = pp1;
+			if (!checkAssumptions(side_paths, assumptions, CHECK_STEPS_COEXIST)) continue; // Check the steps can co-exist
 			string sync_unrolling = generateSyncUnrolling(side_paths, assumptions);// !BASECASE && STEPCASE 
-			assumptions[0][GAPCASE] = getBaseCasePrecondition(side_paths, assumptions, 0, sync_unrolling);// BASECASE || STEPCASE before main calls
-			assumptions[1][GAPCASE] = getBaseCasePrecondition(side_paths, assumptions, 1, sync_unrolling);// BASECASE || STEPCASE before main calls
-			bool base_equivalance = proveExtendedBaseCase(side_paths, assumptions, sync_unrolling);// GAPCASE before main calls
-			bool step_equivalance = proveStepCase(side_paths, assumptions, sync_unrolling);// STEPCASE && !GAPCASE before main calls
+			assumptions[0][GAPCASE] = getBaseCasePrecondition(side_paths, assumptions, 0, sync_unrolling);// BASECASE || STEPCASE 
+			assumptions[1][GAPCASE] = getBaseCasePrecondition(side_paths, assumptions, 1, sync_unrolling);// BASECASE || STEPCASE 
+			bool base_equivalance = proveExtendedBaseCase(side_paths, assumptions, sync_unrolling);// GAPCASE 
+			bool step_equivalance = proveStepCase(side_paths, assumptions, sync_unrolling);// STEPCASE && !GAPCASE
 			are_equivalent = are_equivalent && base_equivalance && step_equivalance;
 		}
 	}
@@ -211,6 +212,28 @@ std::list<std::string>* RVSemChecker::getAllPathsPredicates(const std::string si
 
 }
 
+bool RVSemChecker::checkAssumptions(const std::string side_paths[2], const std::string assumptions[2][3], const FileGenerationMode mode)
+{
+	string file_path = createVerificationTask(side_paths, assumptions, mode, "");
+	if (file_path.empty())
+		return NULL;
+	// semchk require removing the path and the rv.c suffix
+	string file_name = file_path.substr(file_path.find_last_of("/") + 1);
+	int last_index = file_name.find_last_of(".");
+	file_name = file_name.substr(0, last_index);
+	last_index = file_name.find_last_of(".");
+	file_name = file_name.substr(0, last_index);
+
+	bool chkres = rv_commands.run_sem_check(semchk_dir,
+		file_name,
+		K > 0 ? K : -1,
+		semchk_timeout,
+		m_bAbortIfUnknownCbmcErr,
+		m_c99, unitrv, mutual_term_check);
+
+	return !chkres;
+}
+
 std::string RVSemChecker::getBaseCasePrecondition(const std::string side_paths[2], const std::string assumptions[2][3], int side, const string sync_unrolling)
 {
 	string file_path = createVerificationTask(side_paths, assumptions, BASECASE_PRECONDITION, sync_unrolling);
@@ -221,9 +244,11 @@ std::string RVSemChecker::getBaseCasePrecondition(const std::string side_paths[2
 
 std::string RVSemChecker::generateSyncUnrolling(const std::string side_paths[2], const std::string assumptions[2][3])
 {
+	if (!checkAssumptions(side_paths, assumptions, CHECK_SU_ASSUMPTIONS))
+		return "";
 	string file_path = createVerificationTask(side_paths, assumptions, SYNC_UNROLLING, "");
-	/*if (file_path.empty())
-		return "";*/// Return this when the func bellow is no longer a stub
+	if (file_path.empty())
+		return "";
 	return rv_commands.run_sync_unrolling_generation(file_path);
 }
 
@@ -232,7 +257,7 @@ bool RVSemChecker::proveExtendedBaseCase(const std::string side_paths[2], const 
 {
 	//Follow algorithm 5 in the CS_PART_EQ article
 	createVerificationTask(side_paths, assumptions, BASECASE_PROOF, sync_unrolling);
-	
+
 	return false;
 }
 
@@ -247,14 +272,14 @@ bool RVSemChecker::proveStepCase(const std::string side_paths[2], const std::str
 	string file_path_for_semchk = file_path.substr(0, file_path.size() - 5); // Remove the .rv.c suffix
 	file_path_for_semchk = file_path_for_semchk.substr(file_path_for_semchk.find_last_of("/") + 1); // Remove full path
 
-	bool chkres = rv_commands.run_sem_check(semchk_dir,
+	bool chkres = false;/* rv_commands.run_sem_check(semchk_dir,
 		file_path_for_semchk,
 		K > 0 ? K : -1,
 		semchk_timeout,
 		m_bAbortIfUnknownCbmcErr,
 		m_c99, unitrv, mutual_term_check);
-
-	//pfp->passed_semantic_check( chkres );
+		*/
+		//pfp->passed_semantic_check( chkres );
 	RVSemCheckResultReporter errcode(m_current_pair, semchk_dir, file_path_for_semchk, semchk_timeout, *m_pLog);
 	errcode = rv_commands.get_result();
 	if (DBG) {
@@ -277,6 +302,8 @@ const std::string RVSemChecker::generateSuffix(const FileGenerationMode mode)
 	case BASECASE_PROOF: return "bc_proof.klee";
 	case STEPCASE_PROOF: return "sc_proof.rv";
 	case SYNC_UNROLLING: return "su.rv";
+	case CHECK_STEPS_COEXIST: return "chk_steps.rv";
+	case CHECK_SU_ASSUMPTIONS: return "chk_su_assmp.rv";
 	default:
 		rv_errstrm << "received unknown FileGenerationMode:" << mode;
 		return NULL;
@@ -755,21 +782,26 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 		keep_all_code = false;
 		return "";
 	}
-	if (sync_unrolling.empty() && (mode == BASECASE_PRECONDITION || mode == GET_ALL_PATHS)) {
-		/* This is invoked on the first time basecase precondition is called for generating the sync unrolling base case precondition */
-		blockSide(0, m_current_pair->side_name[0], ren,mode);
+	/*if (sync_unrolling.empty() && (mode == BASECASE_PRECONDITION || mode == GET_ALL_PATHS)) {
+		/* This is invoked on the first time basecase precondition is called for generating the sync unrolling base case precondition 
+		blockSide(0, m_current_pair->side_name[0], ren, mode);
 		blockSide(1, m_current_pair->side_name[1], ren, mode);
-		m_temps.flush();
-	}
-	if (sync_unrolling.empty() && mode == SYNC_UNROLLING) {
-		/* This function add everything needed for the sync unrolling file */
-		addSyncUnrollAdjustments(ren, assumptions);
 		m_temps.flush();
 	}
 
 	if (!sync_unrolling.empty() && (mode == BASECASE_PRECONDITION || mode == STEPCASE_PROOF)) {
 		unrollSide(0, m_current_pair->side_name[0], ren, sync_unrolling, mode);
 		unrollSide(1, m_current_pair->side_name[1], ren, sync_unrolling, mode);
+		m_temps.flush();
+	}*/
+	if (mode == BASECASE_PRECONDITION || mode == STEPCASE_PROOF || mode == GET_ALL_PATHS) {
+		unrollSide(0, m_current_pair->side_name[0], ren, sync_unrolling, mode);
+		unrollSide(1, m_current_pair->side_name[1], ren, sync_unrolling, mode);
+		m_temps.flush();
+	}
+	if (mode == SYNC_UNROLLING) {
+		/* This function add everything needed for the sync unrolling file */
+		addSyncUnrollAdjustments(ren, assumptions);
 		m_temps.flush();
 	}
 	unique_ptr<RVUFGen> ufgen = NULL;
@@ -802,7 +834,7 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 	}
 	m_temps.flush();
 
-	if (!print_function_bodies(ren)) {
+	if ((mode != CHECK_STEPS_COEXIST && mode != CHECK_SU_ASSUMPTIONS) && !print_function_bodies(ren)) {
 		rv_errstrm << "Failed printing function bodies\n";
 		keep_all_code = false;
 		return "";
@@ -812,13 +844,15 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 		ufgen->gen_ufs(decision_params.allow_cps_in_ufs); // makes equivalent descendants uninterpreted.
 		ufgen->gen_one_uf(semchk_pair, decision_params.allow_cps_in_ufs, true); // makes a recursive call uninterpreted.
 	}
-
-	if (mode == BASECASE_PROOF || mode == STEPCASE_PROOF || mode == SYNC_UNROLLING) {
+	if (mode == BASECASE_PROOF || mode == STEPCASE_PROOF || mode == SYNC_UNROLLING || mode == CHECK_STEPS_COEXIST || mode == CHECK_SU_ASSUMPTIONS) {
 		//Generating the main function
 		m_temps.print("  /* now starting main */\n");
 		m_temps.gen_main_head();
 		m_temps.separate_uf_streams();
-		maingen.gen_main(false, 0);
+		if (mode == CHECK_STEPS_COEXIST || mode == CHECK_SU_ASSUMPTIONS)
+			maingen.gen_chk_assume_main("", 0);
+		else
+			maingen.gen_main(false, 0);
 	}
 	m_temps.flush();
 	keep_all_code = false;
@@ -923,17 +957,20 @@ const std::string RVSemChecker::getRVname(const std::string name, const int side
 
 void RVSemChecker::unrollSide(int side, const std::string& pair_name, RVRenameTree* ren[2], int threshold, bool call_uf)
 {
-	RVTextualUnroller::DeepestMode deepest_mode = call_uf? RVTextualUnroller::CALL_UF: RVTextualUnroller::ASSUME_FALSE;
+	RVTextualUnroller::DeepestMode deepest_mode = call_uf ? RVTextualUnroller::CALL_UF : RVTextualUnroller::ASSUME_FALSE;
 	RVTextualUnroller* textualUnroller = new RVTextualUnroller(ren[side]->parsetree, deepest_mode);
 	textualUnroller->add_unrolling_functions(getRVname(pair_name, side), threshold);
 }
 
 void RVSemChecker::unrollSide(int side, const std::string& func_name, RVRenameTree* ren[2], const string sync_unrolling, FileGenerationMode mode)
-{ 
+{
 	RVTextualUnroller::DeepestMode deepest_mode = RVTextualUnroller::modeToDeepestMode(mode);
 	RVTextualUnroller::ModelChecker model = RVTextualUnroller::modeToModel(mode);
 	RVTextualUnroller* textualUnroller = new RVTextualUnroller(ren[side]->parsetree, deepest_mode, model);
-	textualUnroller->add_unrolling_functions(getRVname(func_name, side), side, sync_unrolling);
+	if (sync_unrolling.empty()) // If there is no sync_unrolling, unroll everything zero times.
+		textualUnroller->add_unrolling_functions(getRVname(func_name, side), 0);
+	else
+		textualUnroller->add_unrolling_functions(getRVname(func_name, side), side, sync_unrolling);
 }
 
 void RVSemChecker::blockSide(int side, const std::string& pair_name, RVRenameTree* ren[2], const FileGenerationMode mode)

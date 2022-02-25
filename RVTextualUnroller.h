@@ -29,8 +29,6 @@ public:
 
 	void create_uf_deep_func(const std::string& pair_name, const FunctionDef* def, FunctionDef* deep);
 
-	bool create_granular_unrolling(const std::string& func_name, const Json::Value& root, unsigned short depth);
-
 	void create_assume_false_deep_func(FunctionDef* deep);
 	void create_empty_deep_func(FunctionDef* deep);
 

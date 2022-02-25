@@ -360,6 +360,11 @@ void RVTemp::gen_assert_su(const std::string& assertion, const std::string& assu
 	(*assertStreamP) << su_assert_comment <<"  assert( " << assertion << " );" << BY(by);
 }
 
+void RVTemp::gen_false_assert(std::string& by) {
+	string assert_comment = "/* If the assumptions are unsatisfiable, the verification will succeed. If the verification fails, we will know that the assumptions are satiafiable. */\n";
+	(*assertStreamP) << assert_comment << "  assert( 1 == 0 );" << BY(by);
+}
+
 void RVTemp::gen_assert_eq(const std::string& var0, const std::string& var1, std::string& by, bool pointer /*=false*/)
 {
 	

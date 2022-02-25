@@ -3422,11 +3422,11 @@ bool RVMainGen::gen_sync_unroll_assert(int nItems, Decl** items[2], std::string&
 			arr_name[side] = RECORD_ARR_PREFIX(side) + arg_name;
 			size_name[side] = RECORD_SIZE_PREFIX(side) + arg_name;
 		}
-		assertion += "!set_equal(" + arr_name[0] + ", " + size_name[0]+ ", " + arr_name[1] + ", " + size_name[1] + ")";
+		assertion += "!set_equal(" + arr_name[0] + ", " + size_name[0] + ", " + arr_name[1] + ", " + size_name[1] + ")";
 		assumption += size_name[0] + " > 1 && " + size_name[1] + " > 1 ";
 
 	}
-	temps.gen_assert_su(assertion,assumption, ACT_BY);
+	temps.gen_assert_su(assertion, assumption, ACT_BY);
 	return false;
 }
 
@@ -3566,6 +3566,49 @@ void RVMainGen::gen_main(bool reach_equiv_check, int first_side_to_call)
 	temps.print("\n  return 0;\n}\n");
 }
 
+void RVMainGen::gen_chk_assume_main(const string& assumption, int first_side_to_call)
+{
+	std::string location(__FUNCTION__);
+	std::string type_text0, type_text1;
+	if (!main_pair || !main_pair->side_func[0] || !main_pair->side_func[1]) fatal_error("Internal: main_pair or its side_func is NULL.\n", false);
+
+	proto0 = get_main_proto(0);
+	proto1 = get_main_proto(1);
+
+	if (!proto0 || !proto1)	fatal_error("Internal: can't get prototype(s) of main_pair function(s) :", m_where, false);
+
+	/* gen main head + 2Xretval */
+	if (!is_basetype(proto0->subType, BT_Void)) {
+		type_text0 = get_type_text(proto0->subType, 0);
+		type_text1 = get_type_text(proto1->subType, 1);
+		temps.gen_retval_declarations(type_text0, type_text1);
+		has_retvar = true;
+	}
+
+	gen_arg_decl();
+	temps.print_array_nondet_assign();
+	temps.reset_array_nondet_assign();
+	gen_arg_alloc();
+
+	temps.print("\n  /* Assume input args are equal: */ \n");
+	gen_args_equality(proto0->nArgs, proto0->args, proto1->args, true);
+	// globals should be initialized to nondet because in the real program, 
+	// by the time we reached the checked functions (f,f'), the global may have been modified, so the initial value of 0 is not relevant.
+
+	gen_equal_nondet_globals();
+	temps.flush();
+	//There is no need to compare outputs for reach-equivalence
+
+	temps.separate_assert_stream();
+
+	temps.gen_false_assert(location);
+	gen_premain_assumptions();
+	temps.unite_assert_stream(); // this one subsumes unite_uf_stream();
+	temps.print("\n  return 0;\n}\n");
+}
+
+
+
 void RVMainGen::gen_premain_assumptions()
 {
 	temps.print("\n  /* add any pre-computed assumption on the input */\n  ");
@@ -3580,7 +3623,7 @@ void RVMainGen::gen_premain_assumptions()
 		side_assumption[0] = adjust_var_names(side_assumption[0], 0);
 		side_assumption[1] = "(" + assumptions[1][RVSemChecker::GAPCASE] + ")";
 		side_assumption[1] = adjust_var_names(side_assumption[1], 1);
-		temps.print("klee_assume(" + side_assumption[0] + ");\n");
+		temps.print(" klee_assume(" + side_assumption[0] + ");\n");
 		temps.print(" klee_assume(" + side_assumption[1] + ");\n");
 		break;
 	}
@@ -3590,7 +3633,7 @@ void RVMainGen::gen_premain_assumptions()
 		side_assumption[0] = adjust_var_names(side_assumption[0], 0);
 		side_assumption[1] = "((" + assumptions[1][RVSemChecker::BASECASE] + ") || (" + assumptions[1][RVSemChecker::STEPCASE] + "))";
 		side_assumption[1] = adjust_var_names(side_assumption[1], 1);
-		temps.print("pathcrawler_assume(" + side_assumption[0] + ");\n");
+		temps.print(" pathcrawler_assume(" + side_assumption[0] + ");\n");
 		temps.print(" pathcrawler_assume(" + side_assumption[1] + ");\n");
 		break;
 	}
@@ -3600,18 +3643,28 @@ void RVMainGen::gen_premain_assumptions()
 		side_assumption[0] = adjust_var_names(side_assumption[0], 0);
 		side_assumption[1] = "(!(" + assumptions[1][RVSemChecker::GAPCASE] + ") && (" + assumptions[1][RVSemChecker::STEPCASE] + "))";
 		side_assumption[1] = adjust_var_names(side_assumption[1], 1);
-		temps.print("__CPROVER_assume(" + side_assumption[0] + ");\n");
-		temps.print(" __CPROVER_assume(" + side_assumption[1] + ");\n");
+		temps.print(" __CPROVER_assume(" + side_assumption[0] + ");\n");
+		temps.print("  __CPROVER_assume(" + side_assumption[1] + ");\n");
 		break;
 	}
+	case RVSemChecker::CHECK_SU_ASSUMPTIONS:
 	case RVSemChecker::SYNC_UNROLLING: {
 		string side_assumption[2];
 		side_assumption[0] = "(!(" + assumptions[0][RVSemChecker::BASECASE] + ") && (" + assumptions[0][RVSemChecker::STEPCASE] + "))";
 		side_assumption[0] = adjust_var_names(side_assumption[0], 0);
 		side_assumption[1] = "(!(" + assumptions[1][RVSemChecker::BASECASE] + ") && (" + assumptions[1][RVSemChecker::STEPCASE] + "))";
 		side_assumption[1] = adjust_var_names(side_assumption[1], 1);
-		temps.print("__CPROVER_assume(" + side_assumption[0] + ");\n");
+		temps.print(" __CPROVER_assume(" + side_assumption[0] + ");\n");
 		temps.print(" __CPROVER_assume(" + side_assumption[1] + ");\n");
+		break;
+	}
+	case RVSemChecker::CHECK_STEPS_COEXIST: {
+		string side_assumption[2];
+		side_assumption[0] = "(" + assumptions[0][RVSemChecker::STEPCASE] + ")";
+		side_assumption[0] = adjust_var_names(side_assumption[0], 0);
+		side_assumption[1] = "(" + assumptions[1][RVSemChecker::STEPCASE] + ")";
+		side_assumption[1] = adjust_var_names(side_assumption[1], 1);
+		temps.print("__CPROVER_assume(" + side_assumption[0] + " && " + side_assumption[1] + ");\n");
 		break;
 	}
 	case RVSemChecker::UNDEFINED: // Keep the default behaviour

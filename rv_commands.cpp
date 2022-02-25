@@ -13,6 +13,7 @@
 #include <time.h>
 #include <limits.h>
 #include <assert.h>
+#include <json/json.h>
 
 #include <rv_consts.h>
 #include <rv_error.h>
@@ -510,7 +511,7 @@ std::list<std::string>* RVCommands::run_path_predicates_generation(const std::st
 		pps->push_back("n<1");
 		pps->push_back("n>=1 && n!=1 && n!=2 && switch_mode!=0");
 		pps->push_back("n>=1 && n!=1 && n!=2 && switch_mode==0");
-		pps->push_back("n>=1 && n!=1 && n==2"); 
+		pps->push_back("n>=1 && n!=1 && n==2");
 		pps->push_back("n>=1 && n==1");
 	}
 	return pps;
@@ -530,15 +531,15 @@ std::string RVCommands::run_basecase_precondition_generation(const std::string f
 
 
 /*
-	The output is a JSON format, where for each side we specify which recursive call (according to the order they appear in the function) we unroll, and for each unrolled recursion we specify its unrolling and so on. "deepest" means this is the deepest instance of the function.  
+	The output is a JSON format, where for each side we specify which recursive call (according to the order they appear in the function) we unroll, and for each unrolled recursion we specify its unrolling and so on. "deepest" means this is the deepest instance of the function.
 	Lets take the JSON bellow as an example:
-	{	
+	{
 		"side0" : {
 				 "0":"deepest",
 				 "1":{
 						"0":"deepest",
-					    "1":"deepest"
-				      }
+						"1":"deepest"
+					  }
 				},
 		"side1" : {
 				 "0": "deepest",
@@ -546,12 +547,33 @@ std::string RVCommands::run_basecase_precondition_generation(const std::string f
 				}
 	}
 	The meaning of this example is that on the first side we unroll the first recursive call ("0") one
-	time, and in the second recursive we unroll its first recursive call one time and the third 
+	time, and in the second recursive we unroll its first recursive call one time and the third
 	recursive call one time.
 	On the second side we unroll only the second recursive call one time.
 */
-std::string RVCommands::run_sync_unrolling_generation(const std::string file_path)
+std::string RVCommands::run_sync_unrolling_generation(const std::string& file_path)
 {
+	result = UNKNOWN;
+	std::ostringstream com_strm;
+	int ret = -1;
+	std::string command("rv_sync_unroll");
+	ret = runScript(command, file_path);
+	if (ret != 0)
+		fatal_error("Failed to find a sync unrolling", false);
+
+	Json::Reader reader;  //for reading the data
+	Json::Value sync_unrolling; //for modifying and storing new values
+	Json::StyledStreamWriter writer; //for writing in json files
+
+	//opening file using fstream
+	ifstream file(file_path+ ".su_res.json");
+
+	if (!reader.parse(file, sync_unrolling))
+		fatal_error(reader.getFormattedErrorMessages().c_str(),false);
+	
+	Json::StreamWriterBuilder builder;
+	return Json::writeString(builder, sync_unrolling);
+
 	//TODO - this is a stub, change with real call to CBMC and parse the data. 
-	return "{\"side0\":{\"0\":{\"0\":\"deepest\",\"1\":\"deepest\"},\"1\":\"deepest\"},\"side1\":{\"0\":\"deepest\",\"1\":\"deepest\",\"2\":\"deepest\"}}";
+	//return "{\"side0\":{\"0\":{\"0\":\"deepest\",\"1\":\"deepest\"},\"1\":\"deepest\"},\"side1\":{\"0\":\"deepest\",\"1\":\"deepest\",\"2\":\"deepest\"}}";
 }

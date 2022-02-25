@@ -355,6 +355,7 @@ class RVMainGen : public RVGenRename
 
 	bool check_mains(bool semchk);
 	void gen_main(bool reach_eq_chk, int first_side_to_call = 0);
+	void gen_chk_assume_main(const string& assumption,int first_side_to_call = 0);
 	void gen_premain_assumptions();
 	string adjust_var_names(string condition, int side);
 

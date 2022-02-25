@@ -437,6 +437,16 @@ void RVSyncUnroller::addNonDetRecording(FunctionDef* func_defs[2])
 	}
 }
 
+/*
+	We add to each recursive call 2 arguments - the current depth where the call was made, 
+	And its call_site - the position of the recursive from all the recursive call in the function.
+	In the example below:
+	int fib(int n){
+		if(n<2) return 1;
+		return fib(n-1)+fib(n-2);
+	}
+	fib(n-1)'s call_site is 0, and fib(n-2)'s call_site is 1
+*/
 void RVSyncUnroller::addDepthAndLoc()
 {
 	for (int side = 0; side < 2; side++)
@@ -476,7 +486,7 @@ bool RVSyncUnroller::process(Expression* expr) {
 			Symbol* loc = new Symbol;
 			if (call_site_location == -1) {
 				// This is invoked when we call the function from outside, like from main	
-				depth->name ="0";
+				depth->name ="-1";
 				loc->name = "-1";
 			}
 			else {
