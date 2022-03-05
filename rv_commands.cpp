@@ -343,6 +343,8 @@ int RVCommands::run_minisat(const string& opbFile, const string& assignmentFile)
 	return runScript("rv_minisat", unixStylePath(opbFile), unixStylePath(assignmentFile));
 }
 
+
+
 int RVCommands::run_change_fun_name(const int script_command, const std::string& filePath0, const std::string& filePath1, const std::string& funName0, const std::string& funName1) {
 	switch (script_command)
 	{
@@ -498,35 +500,68 @@ RVCommands::ResCode RVCommands::get_result_code(bool is_unitrv, bool is_mutual_c
 }
 
 std::list<std::string>* RVCommands::run_path_predicates_generation(const std::string file_path, const std::string func_name) {
-	//TODO - this is a stub, change with real call to path crawler. 
 	// The assumption are taken from the PathCrawler site, after parsing them into cpp format ("<>" to "!=" and "=" to "==")
 	// The outline functions have to be removed for this to work. PathCrawler had some problem when using rv_mod outline in the condition
+
+	result = UNKNOWN;
+	std::ostringstream com_strm;
+	int ret = -1;
+	std::string command("rv_get_paths_predicates.py");
+	ret = runScript(command, file_path, func_name, NO_ARG, NO_ARG, NO_ARG, NO_ARG, true);
+	if (ret != 0)
+		fatal_error("Failed to generate paths predicates", false);
+
+	Json::Reader reader;  //for reading the data
+	Json::Value predicates; //for modifying and storing new values
+	Json::StyledStreamWriter writer; //for writing in json files
+
+	//opening file using fstream
+	ifstream file(file_path + ".pc_res.json");
+
+	if (!reader.parse(file, predicates))
+		fatal_error(reader.getFormattedErrorMessages().c_str(), false);
+
 	list<string>* pps = new list<string>();
-	if (func_name.rfind("chk0", 0) == 0) {
-		pps->push_back("n<1");
-		pps->push_back("n>=1 && n!=1");
-		pps->push_back("n>=1 && n==1");
-	}
-	else {
-		pps->push_back("n<1");
-		pps->push_back("n>=1 && n!=1 && n!=2 && switch_mode!=0");
-		pps->push_back("n>=1 && n!=1 && n!=2 && switch_mode==0");
-		pps->push_back("n>=1 && n!=1 && n==2");
-		pps->push_back("n>=1 && n==1");
+	
+	for (Json::Value::ArrayIndex i = 0; i != predicates.size(); i++) {
+		pps->push_back(predicates[i].asString());
 	}
 	return pps;
 }
 
 std::string RVCommands::run_basecase_precondition_generation(const std::string file_path, const std::string func_name) {
-	//TODO - this is a stub, change with real call to path crawler. 
-	// The assumption are taken from the PathCrawler site, after parsing them into cpp format ("<>" to "!=" and "=" to "==")
+	// The assumption are taken from the PathCrawler site, after convert them into the cpp format ("<>" to "!=" and "=" to "==")
 	// The outline functions have to be removed for this to work. PathCrawler had some problem when using rv_mod outline in the condition
-	if (func_name.rfind("chk0", 0) == 0) {
-		return "(n<1) || (n>=1 && n==1)";
+
+	result = UNKNOWN;
+	std::ostringstream com_strm;
+	int ret = -1;
+	std::string command("rv_get_paths_predicates.py");
+	ret = runScript(command, file_path, func_name, NO_ARG, NO_ARG, NO_ARG, NO_ARG, true);
+	if (ret != 0)
+		fatal_error("Failed to generate paths predicates", false);
+
+	Json::Reader reader;  //for reading the data
+	Json::Value predicates; //for modifying and storing new values
+	Json::StyledStreamWriter writer; //for writing in json files
+
+	//opening file using fstream
+	ifstream file(file_path + ".pc_res.json");
+
+	if (!reader.parse(file, predicates))
+		fatal_error(reader.getFormattedErrorMessages().c_str(), false);
+	
+	string bc_predicate = "";
+	bool is_first = true;
+	for (Json::Value::ArrayIndex i = 0; i != predicates.size(); i++) {
+		if (is_first)
+			is_first = false;
+		else
+			bc_predicate += " || ";
+		bc_predicate += predicates[i].asString();
 	}
-	else {
-		return "(n<1) || (n>=1 && n!=1 && n==2) || (n>=1 && n==1)";
-	}
+
+	return bc_predicate;
 }
 
 
@@ -556,8 +591,8 @@ std::string RVCommands::run_sync_unrolling_generation(const std::string& file_pa
 	result = UNKNOWN;
 	std::ostringstream com_strm;
 	int ret = -1;
-	std::string command("rv_sync_unroll");
-	ret = runScript(command, file_path);
+	std::string command("rv_sync_unroll.py");
+	ret = runScript(command, file_path, NO_ARG, NO_ARG, NO_ARG, NO_ARG, NO_ARG, true);
 	if (ret != 0)
 		fatal_error("Failed to find a sync unrolling", false);
 
@@ -566,14 +601,44 @@ std::string RVCommands::run_sync_unrolling_generation(const std::string& file_pa
 	Json::StyledStreamWriter writer; //for writing in json files
 
 	//opening file using fstream
-	ifstream file(file_path+ ".su_res.json");
+	ifstream file(file_path + ".su_res.json");
 
 	if (!reader.parse(file, sync_unrolling))
-		fatal_error(reader.getFormattedErrorMessages().c_str(),false);
-	
+		fatal_error(reader.getFormattedErrorMessages().c_str(), false);
+
 	Json::StreamWriterBuilder builder;
 	return Json::writeString(builder, sync_unrolling);
 
 	//TODO - this is a stub, change with real call to CBMC and parse the data. 
 	//return "{\"side0\":{\"0\":{\"0\":\"deepest\",\"1\":\"deepest\"},\"1\":\"deepest\"},\"side1\":{\"0\":\"deepest\",\"1\":\"deepest\",\"2\":\"deepest\"}}";
+}
+
+bool RVCommands::run_klee_for_bc_proof(const std::string& file_path)
+{
+	int ret = -1;
+	std::string command("rv_send_to_klee.py");
+	ret = runScript(command, file_path,NO_ARG, NO_ARG, NO_ARG, NO_ARG, NO_ARG,true);
+	if (ret != 0)
+		fatal_error("Failed to send to KLEE", false);
+	std::ifstream res_file((file_path+".res").data());
+	if (!res_file.is_open())
+		fatal_error("Unable to open file", false);
+
+	char res[50];
+	res_file.getline(res, ARRAY_LEN(res));
+	res_file.close();
+
+	if (DBG) rv_errstrm << "KLEE result: \"" << res << "\" \n";
+
+	result = get_result_code(false, false, res);
+
+	switch (result) {
+	case UNKNOWN: rv_errstrm << "*** RVT Error:  Unexpected result of semantic check command from KLEE. Assuming not equal. \n";
+		break;
+	case SUCCESS: return true;
+	case FAIL: return false;
+	default:        break;
+	}
+
+	return false;
 }

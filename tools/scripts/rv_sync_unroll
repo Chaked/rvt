@@ -1,4 +1,0 @@
-#!/bin/tcsh
-# $1 is the full path of the sync unroll file
-pwd
-python ../tools/scripts/rv_sync_unroll.py $1

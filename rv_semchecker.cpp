@@ -256,9 +256,10 @@ std::string RVSemChecker::generateSyncUnrolling(const std::string side_paths[2],
 bool RVSemChecker::proveExtendedBaseCase(const std::string side_paths[2], const std::string assumptions[2][3], const std::string sync_unrolling)
 {
 	//Follow algorithm 5 in the CS_PART_EQ article
-	createVerificationTask(side_paths, assumptions, BASECASE_PROOF, sync_unrolling);
-
-	return false;
+	string file_path = createVerificationTask(side_paths, assumptions, BASECASE_PROOF, sync_unrolling);
+	if (file_path.empty())
+		return "";
+	return rv_commands.run_klee_for_bc_proof(file_path);
 }
 
 bool RVSemChecker::proveStepCase(const std::string side_paths[2], const std::string assumptions[2][3], const std::string sync_unrolling)
@@ -762,6 +763,11 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 		m_temps.include_rv_declarations();
 		m_temps.print("#include \"rv_sets.c\" // This is used for the sync unroll assertion in main()");
 	}
+	if (mode == BASECASE_PROOF) {
+		// Add KLEE includes
+		m_temps.print("#include \"../../klee_src/include/klee/klee.h\"\n");
+		m_temps.print("#include <assert.h>");
+	}
 
 	m_temps.set_max_records(max_records);
 
@@ -782,18 +788,7 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 		keep_all_code = false;
 		return "";
 	}
-	/*if (sync_unrolling.empty() && (mode == BASECASE_PRECONDITION || mode == GET_ALL_PATHS)) {
-		/* This is invoked on the first time basecase precondition is called for generating the sync unrolling base case precondition 
-		blockSide(0, m_current_pair->side_name[0], ren, mode);
-		blockSide(1, m_current_pair->side_name[1], ren, mode);
-		m_temps.flush();
-	}
 
-	if (!sync_unrolling.empty() && (mode == BASECASE_PRECONDITION || mode == STEPCASE_PROOF)) {
-		unrollSide(0, m_current_pair->side_name[0], ren, sync_unrolling, mode);
-		unrollSide(1, m_current_pair->side_name[1], ren, sync_unrolling, mode);
-		m_temps.flush();
-	}*/
 	if (mode == BASECASE_PRECONDITION || mode == STEPCASE_PROOF || mode == GET_ALL_PATHS) {
 		unrollSide(0, m_current_pair->side_name[0], ren, sync_unrolling, mode);
 		unrollSide(1, m_current_pair->side_name[1], ren, sync_unrolling, mode);
