@@ -124,6 +124,7 @@ class RVGen : public RVCtool
 	virtual bool gen_item_or_struct_op(ItemOp op, RVGenCtx& ctx, std::string& by, int depth = -1);
 
 	void add_side_prefix_to_type(Type* form) const;
+	std::string convert_assumption_to_klee(const std::string predicate);
 
 	ArrayType *ptr_2_array_types(Symbol *sym, PtrType *pt_type, int sz) const;
 	void gen_ptr2array_decl(Type *arrType, Type *ptrType, Symbol *arr, std::string& by);
@@ -142,6 +143,7 @@ class RVGen : public RVCtool
 	} tmp_var;
 
 	std::vector<struct vars> m_vars;
+
 
 };
 

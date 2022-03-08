@@ -551,17 +551,17 @@ std::string RVCommands::run_basecase_precondition_generation(const std::string f
 	if (!reader.parse(file, predicates))
 		fatal_error(reader.getFormattedErrorMessages().c_str(), false);
 	
-	string bc_predicate = "";
+	string bc_predicate = "(";
 	bool is_first = true;
 	for (Json::Value::ArrayIndex i = 0; i != predicates.size(); i++) {
 		if (is_first)
 			is_first = false;
 		else
 			bc_predicate += " || ";
-		bc_predicate += predicates[i].asString();
+		bc_predicate += "("+predicates[i].asString()+")";
 	}
 
-	return bc_predicate;
+	return bc_predicate+")";
 }
 
 

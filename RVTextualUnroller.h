@@ -36,7 +36,7 @@ public:
 	FunctionDef* create_unrolling_iteration_dup(FunctionDef* def, int i, int unrolling_threshold);
 
 	void adjustFunctionCalls(FunctionDef* unroll_i, int i, int unrolling_threshold, string funcName);
-	void adjustFunctionCalls(FunctionDef* func_def, string funcName, const string change_to);
+	void adjustFunctionCalls(FunctionDef* func_def, string funcName, const string change_to, int location_to_change, int current_depth);
 	virtual bool process(Symbol* it);
 	bool arithmeticAbstraction(Statement* st);
 	std::string extract_uf_function_name(const std::string& pair_name);
@@ -48,12 +48,18 @@ private:
 	DeepestMode deepest_mode;
 	ModelChecker model;
 
+	/******** process() varialbes ********/
 	string curFunc;
 	string curPostFix;
 	string curFuncUf;
 
-	bool found;
-	bool granular_process;
+	bool granular_process; // This boolean distict the granular unrolling from the simple unrolling
+	int location; // The location of the recursive call that needs to be changed 
+	int seen; // How many recursive calls we have seen so far
+	int depth; // The current depth of the unrolling instance that is being processed
+	std::vector<int> changed_in_each_depth; // Save the amount of changed recursive calls for each depth 
+	/******** END of process() varialbes ********/
+
 
 	bool create_granular_unrolling(const std::string& func_name, const Json::Value& root, unsigned short depth, FunctionDef* caller_def, FunctionDef* original_def);
 

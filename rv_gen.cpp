@@ -509,6 +509,8 @@ bool RVGen::isProcessingRoot(int depth) const {
 	return depth == ubs_depth;
 }
 
+
+
 /*
 bool RVGen::localize_pointer(ItemOp op, RVGenCtx& ctx, std::string& by) {
 	bool pointer = ctx.var_is_pointer();
@@ -3608,6 +3610,14 @@ void RVMainGen::gen_chk_assume_main(const string& assumption, int first_side_to_
 }
 
 
+std::string RVGen::convert_assumption_to_klee(const std::string predicate)
+{
+	// Klee has some internal problems when using a lot of && in its assumptions
+	// due to the "short-circuit" evaluation that occurs when translating them into
+	// LLVM code. Using & rather than && prevent this problem.
+	return std::regex_replace(predicate, std::regex("&&"), "&");
+}
+
 
 void RVMainGen::gen_premain_assumptions()
 {
@@ -3617,17 +3627,17 @@ void RVMainGen::gen_premain_assumptions()
 	case RVSemChecker::GET_ALL_PATHS:// Uses PathCrawler
 		// Nothing to assume here.
 		break;
-	case RVSemChecker::BASECASE_PROOF: {// Uses KLEE
+	case RVSemChecker::BASECASE_PROOF: {// Uses KLEE - assume GAPCASE
 		string side_assumption[2];
 		side_assumption[0] = "(" + assumptions[0][RVSemChecker::GAPCASE] + ")";
-		side_assumption[0] = adjust_var_names(side_assumption[0], 0);
+		side_assumption[0] = convert_assumption_to_klee(adjust_var_names(side_assumption[0], 0));
 		side_assumption[1] = "(" + assumptions[1][RVSemChecker::GAPCASE] + ")";
-		side_assumption[1] = adjust_var_names(side_assumption[1], 1);
+		side_assumption[1] = convert_assumption_to_klee(adjust_var_names(side_assumption[1], 1));
 		temps.print(" klee_assume(" + side_assumption[0] + ");\n");
 		temps.print(" klee_assume(" + side_assumption[1] + ");\n");
 		break;
 	}
-	case RVSemChecker::BASECASE_PRECONDITION: {// Uses PathCrawler
+	case RVSemChecker::BASECASE_PRECONDITION: {// Uses PathCrawler - assume BASECASE || STEPCASE
 		string side_assumption[2];
 		side_assumption[0] = "((" + assumptions[0][RVSemChecker::BASECASE] + ") || (" + assumptions[0][RVSemChecker::STEPCASE] + "))";
 		side_assumption[0] = adjust_var_names(side_assumption[0], 0);
@@ -3637,7 +3647,7 @@ void RVMainGen::gen_premain_assumptions()
 		temps.print(" pathcrawler_assume(" + side_assumption[1] + ");\n");
 		break;
 	}
-	case RVSemChecker::STEPCASE_PROOF: {
+	case RVSemChecker::STEPCASE_PROOF: { // assume !GAPCASE || STEPCASE
 		string side_assumption[2];
 		side_assumption[0] = "(!(" + assumptions[0][RVSemChecker::GAPCASE] + ") && (" + assumptions[0][RVSemChecker::STEPCASE] + "))";
 		side_assumption[0] = adjust_var_names(side_assumption[0], 0);
@@ -3648,7 +3658,7 @@ void RVMainGen::gen_premain_assumptions()
 		break;
 	}
 	case RVSemChecker::CHECK_SU_ASSUMPTIONS:
-	case RVSemChecker::SYNC_UNROLLING: {
+	case RVSemChecker::SYNC_UNROLLING: { // assume !BASECASE && STEPCASE
 		string side_assumption[2];
 		side_assumption[0] = "(!(" + assumptions[0][RVSemChecker::BASECASE] + ") && (" + assumptions[0][RVSemChecker::STEPCASE] + "))";
 		side_assumption[0] = adjust_var_names(side_assumption[0], 0);
@@ -3658,7 +3668,7 @@ void RVMainGen::gen_premain_assumptions()
 		temps.print(" __CPROVER_assume(" + side_assumption[1] + ");\n");
 		break;
 	}
-	case RVSemChecker::CHECK_STEPS_COEXIST: {
+	case RVSemChecker::CHECK_STEPS_COEXIST: { // assume STEPCASE_1 && STEPCASE_2
 		string side_assumption[2];
 		side_assumption[0] = "(" + assumptions[0][RVSemChecker::STEPCASE] + ")";
 		side_assumption[0] = adjust_var_names(side_assumption[0], 0);

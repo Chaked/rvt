@@ -25,6 +25,7 @@ def convert_to_c(predicate):
     if re.search('[<>]', predicate) is None:
         predicate = predicate.replace('=', '==')
     predicate = predicate.replace('<>', '!=')
+    predicate = predicate.replace('=<', '<=')
     return predicate
 
 
@@ -95,7 +96,8 @@ def parse_predicates(file_name, tests_cases):
             path_predicate += convert_to_c('({p})'.format(p=html_decode(predicate['name'])))
         #print(tests_cases['predicate'])
         #print(path_predicate)
-        predicates.append(path_predicate)
+        if path_predicate:
+            predicates.append(path_predicate)
     with open(file_name + '.pc_res.json', mode='w') as results_file:
         results_file.write(json.dumps(predicates))
 

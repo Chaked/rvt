@@ -108,17 +108,6 @@ RVCommands::ResCode RVSemChecker::check_semantic_equivalence(int f0_id, const st
 	if (pfp == NULL)
 		return RVCommands::ILLEGAL_ID;
 
-	if (apply_CS_PART_EQ) {
-		decision_params.pIdsOfUfs_0 = idsOfUfs;
-		decision_params.pIdsOfUfs_1 = idsOfUfs + 1;
-		if (DBG)  rv_errstrm << "Trying to apply CS_PART_EQ\n";
-		m_current_pair = pfp;
-		RVCommands::ResCode res = checkRecursiveEquivalence(idsOfUfs, side0_fpath, side1_fpath);
-		if (res == RVCommands::ResCode::SUCCESS)
-			return res;
-		// If CS_PART_EQ failed, continue normally.
-	}
-
 	std::string fname = rv_commands.combineFilePath(base_name, pfp->name); // ofer: used to include + "_" in the middle
 	RVSemCheckResultReporter errcode(pfp, semchk_dir, fname, semchk_timeout, *m_pLog);
 	if (is_checking_partial_equiv() && pfp->is_equal_semantics())
@@ -171,8 +160,22 @@ RVCommands::ResCode RVSemChecker::check_semantic_equivalence(int f0_id, const st
 			resstr.assign("failed the semantic check");
 		rv_errstrm << DBG_INFO << "Function pair \"" << pfp->name << "\" " << resstr << ".\n";
 	}
+	if (chkres && baseCaseChkres)
+		return RVCommands::SUCCESS;
+	// If the normal proof failed, we will try the complex step proof. We try this after
+	// the noraml proof because it requires a lot of computing efforts.
+	else if (apply_CS_PART_EQ) { 
+		decision_params.pIdsOfUfs_0 = idsOfUfs;
+		decision_params.pIdsOfUfs_1 = idsOfUfs + 1;
+		if (DBG)  rv_errstrm << "Trying to apply CS_PART_EQ\n";
+		m_current_pair = pfp;
+		RVCommands::ResCode res = checkRecursiveEquivalence(idsOfUfs, side0_fpath, side1_fpath);
+		if (res == RVCommands::ResCode::SUCCESS)
+			return res;
+		// If CS_PART_EQ failed, continue normally.
+	}
 
-	return chkres && baseCaseChkres ? RVCommands::SUCCESS : RVCommands::FAIL;
+	return RVCommands::FAIL;
 }
 
 // The implemantation of CS-PART-EQ
@@ -186,16 +189,30 @@ RVCommands::ResCode RVSemChecker::checkRecursiveEquivalence(const std::set<int> 
 	paths_predicates[1] = getAllPathsPredicates(side_paths, assumptions, 1);// Nothing should be assumed here
 	assumptions[0][BASECASE] = getBaseCasePrecondition(side_paths, assumptions, 0, "");// Nothing should be assumed here
 	assumptions[1][BASECASE] = getBaseCasePrecondition(side_paths, assumptions, 1, "");// Nothing should be assumed here
+	// There are some pairs that are inside the sync unrolling base case domain and will yield a flat sync unrolling. We want to check this use case only once and hence the flag below. 
+	bool flat_unrolling_checked = false;
 	for (const string& pp0 : *paths_predicates[0]) {
 		for (const string& pp1 : *paths_predicates[1]) {
 			assumptions[0][STEPCASE] = pp0;
 			assumptions[1][STEPCASE] = pp1;
-			if (!checkAssumptions(side_paths, assumptions, CHECK_STEPS_COEXIST)) continue; // Check the steps can co-exist
+			if (!checkAssumptions(side_paths, assumptions, CHECK_STEPS_COEXIST)) 
+				// Check the steps can co-exist. If they can't, the pair are vacuously 
+				// equivalent upon assuming those steps.
+				continue;
 			string sync_unrolling = generateSyncUnrolling(side_paths, assumptions);// !BASECASE && STEPCASE 
+
+			// If we could not find a sync unrolling, that means RVT compares the basecases
+			// on each side. As this can happen a lot, and we don't want to waste time on
+			// proving something we already did, the if below guarantees we only do this 
+			// once.
+			if (sync_unrolling.empty())
+				if (flat_unrolling_checked) continue;
+				else flat_unrolling_checked = true;
+
 			assumptions[0][GAPCASE] = getBaseCasePrecondition(side_paths, assumptions, 0, sync_unrolling);// BASECASE || STEPCASE 
 			assumptions[1][GAPCASE] = getBaseCasePrecondition(side_paths, assumptions, 1, sync_unrolling);// BASECASE || STEPCASE 
 			bool base_equivalance = proveExtendedBaseCase(side_paths, assumptions, sync_unrolling);// GAPCASE 
-			bool step_equivalance = proveStepCase(side_paths, assumptions, sync_unrolling);// STEPCASE && !GAPCASE
+			bool step_equivalance = proveStepCase(side_paths, assumptions, sync_unrolling);// !GAPCASE && STEPCASE
 			are_equivalent = are_equivalent && base_equivalance && step_equivalance;
 		}
 	}
@@ -273,13 +290,12 @@ bool RVSemChecker::proveStepCase(const std::string side_paths[2], const std::str
 	string file_path_for_semchk = file_path.substr(0, file_path.size() - 5); // Remove the .rv.c suffix
 	file_path_for_semchk = file_path_for_semchk.substr(file_path_for_semchk.find_last_of("/") + 1); // Remove full path
 
-	bool chkres = false;/* rv_commands.run_sem_check(semchk_dir,
+	bool chkres = rv_commands.run_sem_check(semchk_dir,
 		file_path_for_semchk,
 		K > 0 ? K : -1,
 		semchk_timeout,
 		m_bAbortIfUnknownCbmcErr,
 		m_c99, unitrv, mutual_term_check);
-		*/
 		//pfp->passed_semantic_check( chkres );
 	RVSemCheckResultReporter errcode(m_current_pair, semchk_dir, file_path_for_semchk, semchk_timeout, *m_pLog);
 	errcode = rv_commands.get_result();

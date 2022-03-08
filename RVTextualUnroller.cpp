@@ -4,7 +4,6 @@
 
 RVTextualUnroller::RVTextualUnroller(Project* _tree, DeepestMode _deepest_mode, ModelChecker _model)
 	: RVWalk(/*decl_to_symbol =*/ true), parsetree(_tree), deepest_mode(_deepest_mode), model(_model) {
-	found = false;
 	granular_process = false;
 }
 
@@ -36,6 +35,7 @@ void RVTextualUnroller::add_unrolling_functions(const std::string& func_name, co
 	}
 	FunctionDef* original_def = RVCtool::lookup_function(func_name, parsetree)->u2FunctionDef;
 	// Unroll according to sync_unrolling and redirect the recursive calls
+	changed_in_each_depth = std::vector<int>(1);
 	create_granular_unrolling(func_name, unrolling, 0, original_def, original_def);
 	// Craete the deepest duplications
 	FunctionDef* deepest_def = create_deepest_dup(original_def, func_name);
@@ -144,18 +144,19 @@ void RVTextualUnroller::adjustFunctionCalls(FunctionDef* unroll_i, int i, int un
 	process_block((Block*)unroll_i);
 }
 
-void RVTextualUnroller::adjustFunctionCalls(FunctionDef* func_def, string funcName, const string change_to)
+void RVTextualUnroller::adjustFunctionCalls(FunctionDef* func_def, string func_name, const string change_to, int location_to_change,int current_depth)
 {
-	curFunc = funcName;
-	curFuncUf = funcName;
+	curFunc = func_name;
+	curFuncUf = func_name;
 	curFuncUf[0] = 'r';
 	curFuncUf[1] = 'v';
 	curFuncUf[2] = 's';
 
 	curPostFix = change_to;
-	found = false;
+	location = location_to_change;
+	seen = 0;
 	granular_process = true;
-
+	depth = current_depth;
 	process_block((Block*)func_def);
 	granular_process = false;
 }
@@ -164,10 +165,10 @@ bool RVTextualUnroller::process(Symbol* it) {
 
 	if (it->name.compare(curFunc) == 0 || it->name.compare(curFuncUf) == 0) {
 		if (granular_process) {
-			// We want to change only the next instance that wasn't changed already.
-			if (!found) {
+			// We want to change only the #<location> recursive call.
+			if ((seen++ + changed_in_each_depth[depth]) == location) {
 				it->name = curPostFix;
-				found = true;
+				changed_in_each_depth[depth]++;
 			}
 		}
 		else {
@@ -296,27 +297,31 @@ void RVTextualUnroller::create_uf_deep_func(const std::string& pair_name, const 
 
 bool RVTextualUnroller::create_granular_unrolling(const std::string& func_name, const Json::Value& root, unsigned short depth, FunctionDef* caller_def, FunctionDef* original_def)
 {
-	//	string caller_name = func_name + (depth == 0 ? "" : "_" + std::to_string(depth) + "_" + father_key);
 	depth += 1;
 
+	// If the changed indicator was not registered yet in the vector for the current depth, add it
+	if(changed_in_each_depth.size() <= depth)
+		changed_in_each_depth.push_back(0);
+
 	if (root.size() < 1) {
-		rv_errstrm << "invalid sync unrolling structure in " << func_name << "at depth " << depth << "\n";
+		rv_errstrm << "invalid sync unrolling structure in " << func_name << " at depth " << depth << "\n";
 		return false;
 	}
-
-	for (int i = 0; i < root.size(); i++)
-	{
-		Json::Value rec_call_location = root[std::to_string(i)];
+	// We iterate trought the current depth keys, which in fact are the recursive call locations and the instructions to unroll them
+	for (Json::Value::const_iterator itr = root.begin(); itr != root.end(); itr++) {
+		string loc = itr.key().asString();
+		Json::Value rec_call_location = root[loc];
+		// If the sync unrolling JSON tells us to block the current call, we block it with _deepest
 		if (rec_call_location.isString() && rec_call_location.asString().compare("deepest") == 0) {
 			// The current recursive call is blocked
-			adjustFunctionCalls(caller_def, func_name, func_name + "_deepest");
+			adjustFunctionCalls(caller_def, func_name, func_name + "_deepest",std::stoi(loc), depth);
 		}
 		else {
 			FunctionDef* dup_def = create_unrolling_iteration_dup(original_def, depth, -1); // Create a new unrolled duplication 
-			string unrolled_named = func_name + "_" + std::to_string(depth) + "_" + std::to_string(i);
+			string unrolled_named = func_name + "_" + std::to_string(depth) + "_" + loc;
 			dup_def->decl->name->name = unrolled_named; // Change the name of the new iteration
 			original_def->insertBeforeTransUnit(dup_def, parsetree->Parse_TOS->transUnit);
-			adjustFunctionCalls(caller_def, caller_def->decl->name->name, unrolled_named);// Redirect the father i-th recursive call to call the new iteration  
+			adjustFunctionCalls(caller_def, caller_def->decl->name->name, unrolled_named, std::stoi(loc),depth);// Redirect the father i-th recursive call to call the new iteration  
 			create_granular_unrolling(func_name, rec_call_location, depth, dup_def, original_def); // Unroll the new iteration
 
 		}
@@ -419,7 +424,7 @@ void RVSyncUnroller::addNonDetRecording(FunctionDef* func_defs[2])
 		// This will be used later as the cond of the nonDet if. This is not realy a variable, we use Variable to parse free text.
 		Variable* non_det_cond = new Variable(non_det_call, func_def->location);
 
-		// I tried several ways to craete the then_block for the IfStemnt bellow, and nothing work. So I went the ugly way - I created the block textually, and wrapped it with whatever it took to feed the IfStemnt c'tor.
+		// I tried several ways to create the then_block for the IfStemnt bellow, and nothing work. So I went the ugly way - I created the block textually, and wrapped it with whatever it took to feed the IfStemnt c'tor.
 		string then_block = "{\n";
 		for (int i = 0; i < func->nArgs; i++) {
 			string arg_name = func->args[i]->name->name;
