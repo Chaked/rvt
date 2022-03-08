@@ -1,4 +1,4 @@
-# setting up RVT containers
+# Setting up RVT containers
 # From the main server, where docker is installed, do the following:
 
 # Setup RVT
