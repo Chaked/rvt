@@ -292,11 +292,10 @@ bool RVSemChecker::proveStepCase(const std::string side_paths[2], const std::str
 
 	bool chkres = rv_commands.run_sem_check(semchk_dir,
 		file_path_for_semchk,
-		K > 0 ? K : -1,
+		1, // We want to block all the calls that wasn't unrolled by the sync unroll.
 		semchk_timeout,
 		m_bAbortIfUnknownCbmcErr,
 		m_c99, unitrv, mutual_term_check);
-		//pfp->passed_semantic_check( chkres );
 	RVSemCheckResultReporter errcode(m_current_pair, semchk_dir, file_path_for_semchk, semchk_timeout, *m_pLog);
 	errcode = rv_commands.get_result();
 	if (DBG) {
@@ -809,6 +808,14 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 		unrollSide(0, m_current_pair->side_name[0], ren, sync_unrolling, mode);
 		unrollSide(1, m_current_pair->side_name[1], ren, sync_unrolling, mode);
 		m_temps.flush();
+		if (mode == BASECASE_PRECONDITION) {
+			// When we unroll using the sync unrolling, there are some recursive calls
+			// that are not addressed in the sync unroll and we need to block them like we block 
+			// in the GET_ALL_PATHS mode. 
+			unrollSide(0, m_current_pair->side_name[0], ren, "", GET_ALL_PATHS);
+			unrollSide(1, m_current_pair->side_name[1], ren, "", GET_ALL_PATHS);
+			m_temps.flush();
+		}
 	}
 	if (mode == SYNC_UNROLLING) {
 		/* This function add everything needed for the sync unrolling file */

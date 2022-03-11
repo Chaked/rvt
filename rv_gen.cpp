@@ -3612,10 +3612,10 @@ void RVMainGen::gen_chk_assume_main(const string& assumption, int first_side_to_
 
 std::string RVGen::convert_assumption_to_klee(const std::string predicate)
 {
-	// Klee has some internal problems when using a lot of && in its assumptions
+	// Klee has some internal problems when using a lot of && and || in its assumptions
 	// due to the "short-circuit" evaluation that occurs when translating them into
-	// LLVM code. Using & rather than && prevent this problem.
-	return std::regex_replace(predicate, std::regex("&&"), "&");
+	// LLVM code. Using & and | rather than && and || prevent this problem.
+	return std::regex_replace(std::regex_replace(predicate, std::regex("&&"), "&"), std::regex("[\|][\|]"), "|");
 }
 
 
@@ -3647,7 +3647,7 @@ void RVMainGen::gen_premain_assumptions()
 		temps.print(" pathcrawler_assume(" + side_assumption[1] + ");\n");
 		break;
 	}
-	case RVSemChecker::STEPCASE_PROOF: { // assume !GAPCASE || STEPCASE
+	case RVSemChecker::STEPCASE_PROOF: { // assume !GAPCASE && STEPCASE
 		string side_assumption[2];
 		side_assumption[0] = "(!(" + assumptions[0][RVSemChecker::GAPCASE] + ") && (" + assumptions[0][RVSemChecker::STEPCASE] + "))";
 		side_assumption[0] = adjust_var_names(side_assumption[0], 0);

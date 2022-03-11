@@ -52,9 +52,7 @@ def exec_path_crawler(zip_file_name, file_name, func_name):
     h = {'Cookie': cookie,
          'Connection': 'keep-alive',
          'Content-Type': m.content_type,
-         'Accept': 'text/html, */*; q=0.01',
-         'Origin': 'http://pathcrawler-online.com:8080',
-         'Referer': 'http://pathcrawler-online.com:8080/doWelcome'
+         'Accept': 'text/html, */*; q=0.01'
          }
     # Send the verification task to PathCrawler server
     requests.post('http://pathcrawler-online.com:8080/doSendFiles', data=m, headers=h)

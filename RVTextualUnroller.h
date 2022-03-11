@@ -72,6 +72,9 @@ private:
 	void check_and_replace_rec_call(Expression* parentExpr, const std::string& original_name, const int call_location_to_replace, const std::string& redirect_to, int& loc);
 
 	const string modelAssumeStatement();
+
+protected:
+	std::string get_deepest_name();
 };
 
 class RVSyncUnroller :

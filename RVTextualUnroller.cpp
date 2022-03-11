@@ -68,7 +68,7 @@ void RVTextualUnroller::add_unrolling_functions(const std::string& pair_name, in
 
 			FunctionDef* def = (FunctionDef*)st;
 
-			// Craete deepest (UF or assume(flase))
+			// Craete deepest (UF or assume(false))
 			FunctionDef* def1 = create_deepest_dup(def, pair_name);
 			// Add the new duplication def1 to the program 
 			def->insertBeforeTransUnit(def1, parsetree->Parse_TOS->transUnit);
@@ -103,7 +103,7 @@ FunctionDef* RVTextualUnroller::create_deepest_dup(const FunctionDef* def, const
 	}
 
 	
-	deep->decl->name->name += "_deepest";
+	deep->decl->name->name += get_deepest_name();
 	return deep;
 
 }
@@ -140,7 +140,7 @@ void RVTextualUnroller::adjustFunctionCalls(FunctionDef* unroll_i, int i, int un
 	stringstream ss;
 	ss << "_unroll_" << (i + 1);
 
-	curPostFix = func_name + (i == unrolling_threshold ? "_deepest" : ss.str());
+	curPostFix = func_name + (i == unrolling_threshold ? get_deepest_name() : ss.str());
 	process_block((Block*)unroll_i);
 }
 
@@ -243,6 +243,18 @@ const string RVTextualUnroller::modelAssumeStatement() {
 	}
 }
 
+std::string RVTextualUnroller::get_deepest_name()
+{
+	switch (deepest_mode)
+	{
+	case ASSUME_FALSE: return "_deepest_assume_false";
+	case CALL_UF: return "_deepest_uf";
+	case EMPTY_UNROLL: return "_deepest_empty";
+	default:
+		return "_deepest";
+	}
+}
+
 void RVTextualUnroller::create_assume_false_deep_func(FunctionDef* deep)
 {
 	Symbol* assume_symbol = new Symbol();
@@ -314,7 +326,7 @@ bool RVTextualUnroller::create_granular_unrolling(const std::string& func_name, 
 		// If the sync unrolling JSON tells us to block the current call, we block it with _deepest
 		if (rec_call_location.isString() && rec_call_location.asString().compare("deepest") == 0) {
 			// The current recursive call is blocked
-			adjustFunctionCalls(caller_def, func_name, func_name + "_deepest",std::stoi(loc), depth);
+			adjustFunctionCalls(caller_def, func_name, func_name + get_deepest_name(),std::stoi(loc), depth);
 		}
 		else {
 			FunctionDef* dup_def = create_unrolling_iteration_dup(original_def, depth, -1); // Create a new unrolled duplication 
