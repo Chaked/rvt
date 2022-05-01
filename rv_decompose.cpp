@@ -1213,11 +1213,11 @@ public:
 	
 	Equivalence_Status check_for_doomed(int f0, const vector<int>& S, const DAG& dag0, const DAG& dag1, std::string side0_fpath, std::string side1_fpath) const
 	{
-	
+		// This is the place to add new program equivalnce tools. In this case we have added REVE, and used a special notation for its equivalnce (LLREVE_Equal), But this can be generelized by using RVT_Equal and NONRVT_Equal.
 		Console::WriteLine("Check when doomed (", f0, ",", mapf0[f0], ")");
 		
 		Console::Write("Reve Results: ");
-		bool llreveResult = m_semchecker.disable_reve_semantic_check? false : checkLlreve(f0, is_equivalent0, is_equivalent1, side0_fpath, side1_fpath, syntactic_equivalent);
+		bool llreveResult = m_semchecker.enable_reve_semantic_check ? checkLlreve(f0, is_equivalent0, is_equivalent1, side0_fpath, side1_fpath, syntactic_equivalent):false;
 		Console::WriteLine(llreveResult ? "equivalent" : "unknown");
 		if (llreveResult)
 			return LLREVE_Equal;
@@ -1281,10 +1281,10 @@ public:
 		if (rvtResult == RVCommands::SUCCESS)
 			return RVT_Equal;
 		
-
+		// This is the place to add new program equivalnce tools. In this case we have added REVE, and used a special notation for its equivalnce (LLREVE_Equal), But this can be generelized by using RVT_Equal and NONRVT_Equal.
+		// The call for the new tool should be added to check_for_doomed() as well but is not necessary.
 		Console::Write("Reve Results: ");
-		bool llreveResult = 
-		m_semchecker.disable_reve_semantic_check ? false: checkLlreve(f0, is_equivalent0, is_equivalent1, side0_fpath, side1_fpath, syntactic_equivalent);
+		bool llreveResult = m_semchecker.enable_reve_semantic_check ? checkLlreve(f0, is_equivalent0, is_equivalent1, side0_fpath, side1_fpath, syntactic_equivalent):false;
 		Console::WriteLine(llreveResult ? "equivalent" : "unknown");
 		if (llreveResult)
 			return LLREVE_Equal;

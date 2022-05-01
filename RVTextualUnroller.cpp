@@ -5,6 +5,7 @@
 RVTextualUnroller::RVTextualUnroller(Project* _tree, DeepestMode _deepest_mode, ModelChecker _model)
 	: RVWalk(/*decl_to_symbol =*/ true), parsetree(_tree), deepest_mode(_deepest_mode), model(_model) {
 	granular_process = false;
+	clear_replacements = false;
 }
 
 
@@ -37,9 +38,16 @@ void RVTextualUnroller::add_unrolling_functions(const std::string& func_name, co
 	// Unroll according to sync_unrolling and redirect the recursive calls
 	changed_in_each_depth = std::vector<int>(1);
 	create_granular_unrolling(func_name, unrolling, 0, original_def, original_def);
-	// Craete the deepest duplications
-	FunctionDef* deepest_def = create_deepest_dup(original_def, func_name);
-	get_glob_stemnt(parsetree)->insertBeforeTransUnit(deepest_def, parsetree->Parse_TOS->transUnit);
+	// Create and add the deepest duplications if it doesn't exist
+	create_deepest_dup(original_def, func_name);
+	// When we use ASSUME_FALSE (when trying to generate the basecase precondition), we also
+	// need to create the deepest_empty duplication. This is becuase when we
+	// handle a gap case, we need to assume false only on the deepest frame, and block the
+	// others with an empty unroll. Hence, both _deepest functions ought to be created. The 
+	// deepest_empty dup is created in the followin 
+	// unrollSide(<side>, m_current_pair->side_name[0], ren, "", GET_ALL_PATHS) in 
+	// createVerificationTask.
+		
 }
 
 void RVTextualUnroller::addAssumptions(const std::string& func_name, const std::string& assumption)
@@ -68,10 +76,8 @@ void RVTextualUnroller::add_unrolling_functions(const std::string& pair_name, in
 
 			FunctionDef* def = (FunctionDef*)st;
 
-			// Craete deepest (UF or assume(false))
-			FunctionDef* def1 = create_deepest_dup(def, pair_name);
-			// Add the new duplication def1 to the program 
-			def->insertBeforeTransUnit(def1, parsetree->Parse_TOS->transUnit);
+			// Create and add the deepest dup (UF or assume(false)) if not exist
+			create_deepest_dup(def, pair_name);
 
 			// Unroll the function
 			for (int i = unrolling_threshold; i > 0; i--) {
@@ -92,22 +98,32 @@ bool RVTextualUnroller::matchingStatement(Statement* st, const std::string& pair
 	return st->isFuncDef() && ((FunctionDef*)st)->FunctionName()->name.compare(pair_name) == 0;
 }
 
-FunctionDef* RVTextualUnroller::create_deepest_dup(const FunctionDef* def, const std::string& pair_name)
+void RVTextualUnroller::create_deepest_dup(const FunctionDef* def, const std::string& pair_name)
 {
+	// If the deepest duplication was already created, return it instead of creating a new one
+	SymEntry* previous_def = RVCtool::lookup_function(def->decl->name->name + get_deepest_name(), parsetree);
+	if (previous_def != NULL) return;
+	
 	FunctionDef* deep = (FunctionDef*)def->dup();
 
 	switch (deepest_mode) {
-	case CALL_UF:create_uf_deep_func(pair_name, def, deep); break;
-	case ASSUME_FALSE: create_assume_false_deep_func(deep); break;
-	case EMPTY_UNROLL: create_empty_deep_func(deep); break;
+		case CALL_UF:create_uf_deep_func(pair_name, def, deep); break;
+		case ASSUME_FALSE: create_assume_false_deep_func(deep); break;
+		case EMPTY_UNROLL: create_empty_deep_func(deep); break;
 	}
 
-	
 	deep->decl->name->name += get_deepest_name();
-	return deep;
+	get_glob_stemnt(parsetree)->insertBeforeTransUnit(deep, parsetree->Parse_TOS->transUnit);
 
 }
 
+
+void RVTextualUnroller::clear_recursive_calls_changes(FunctionDef* func_def, string func_name) {
+	clear_replacements = true;
+	curFunc = func_name;
+	process_block((Block*)func_def);
+	clear_replacements = false;
+}
 
 
 FunctionDef* RVTextualUnroller::create_unrolling_iteration_dup(FunctionDef* def, int i, int unrolling_threshold)
@@ -119,10 +135,13 @@ FunctionDef* RVTextualUnroller::create_unrolling_iteration_dup(FunctionDef* def,
 
 	FunctionDef* unroll_i = (FunctionDef*)def->dup();
 
+
 	ss << funcName << "_unroll_" << i;
 	unroll_i->decl->name->name = ss.str();
 
 	if (unrolling_threshold > -1) adjustFunctionCalls(unroll_i, i, unrolling_threshold, funcName);
+
+	clear_recursive_calls_changes(unroll_i, funcName);
 
 	return unroll_i;
 }
@@ -144,7 +163,7 @@ void RVTextualUnroller::adjustFunctionCalls(FunctionDef* unroll_i, int i, int un
 	process_block((Block*)unroll_i);
 }
 
-void RVTextualUnroller::adjustFunctionCalls(FunctionDef* func_def, string func_name, const string change_to, int location_to_change,int current_depth)
+void RVTextualUnroller::adjustFunctionCalls(FunctionDef* func_def, string func_name, const string change_to, int location_to_change, int current_depth)
 {
 	curFunc = func_name;
 	curFuncUf = func_name;
@@ -174,6 +193,9 @@ bool RVTextualUnroller::process(Symbol* it) {
 		else {
 			it->name = curPostFix;
 		}
+	}
+	if (clear_replacements && it->name.rfind(curFunc + "_",0) == 0) {
+		it->name = curFunc;
 	}
 	return true;
 }
@@ -267,7 +289,7 @@ void RVTextualUnroller::create_assume_false_deep_func(FunctionDef* deep)
 	case RVTextualUnroller::PATH_CRAWLER:
 		s->addArg(new RelExpr(RO_Equal, new IntConstant(0, false, deep->location), new IntConstant(1, false, deep->location), deep->location));
 		deep->head = new ExpressionStemnt(s, deep->location);
-		deep->head->next = new ReturnStemnt(new IntConstant(0, false, deep->location), deep->location); // If the functions is void, this should have no return value, but PathCrawler fails in case of void functions anyways for some unknown reasons so I left it returning a value anyway.
+		deep->head->next = new ReturnStemnt(new IntConstant(0, false, deep->location), deep->location); // If the functions is void, this should have no return value, but PathCrawler fails in case of void functions anyways for some unknown reasons so I left it returning a value.
 
 		return;
 	case RVTextualUnroller::CBMC:
@@ -307,34 +329,59 @@ void RVTextualUnroller::create_uf_deep_func(const std::string& pair_name, const 
 	}
 }
 
+
+void RVTextualUnroller::block_call(Json::Value rec_call_location, FunctionDef* caller_def, const std::string& func_name, const std::string& loc, int depth) {
+	if (rec_call_location.asString().compare("deepest") == 0) {
+		// The current recursive call is blocked
+		adjustFunctionCalls(caller_def, func_name, func_name + get_deepest_name(), std::stoi(loc), depth);
+	}
+	else if (rec_call_location.asString().compare("block") == 0) {
+		// We use ASSUME_FALSE when trying to generate the basecase precondition. When we
+		// handle a gap case, we need to assume false only on the deepest frame, and block the
+		// others with an empty unroll.
+		if (deepest_mode == ASSUME_FALSE) {
+			deepest_mode = EMPTY_UNROLL;
+			adjustFunctionCalls(caller_def, func_name, func_name + get_deepest_name(), std::stoi(loc), depth);
+			deepest_mode = ASSUME_FALSE;
+		}
+		else {
+			adjustFunctionCalls(caller_def, func_name, func_name + get_deepest_name(), std::stoi(loc), depth);
+		}
+	}
+}
+
+
 bool RVTextualUnroller::create_granular_unrolling(const std::string& func_name, const Json::Value& root, unsigned short depth, FunctionDef* caller_def, FunctionDef* original_def)
 {
 	depth += 1;
 
 	// If the changed indicator was not registered yet in the vector for the current depth, add it
-	if(changed_in_each_depth.size() <= depth)
+	if (changed_in_each_depth.size() <= depth)
 		changed_in_each_depth.push_back(0);
 
 	if (root.size() < 1) {
 		rv_errstrm << "invalid sync unrolling structure in " << func_name << " at depth " << depth << "\n";
 		return false;
 	}
-	// We iterate trought the current depth keys, which in fact are the recursive call locations and the instructions to unroll them
+	// We iterate through the current depth keys, which are the recursive call locations and the instructions to unroll them
 	for (Json::Value::const_iterator itr = root.begin(); itr != root.end(); itr++) {
 		string loc = itr.key().asString();
 		Json::Value rec_call_location = root[loc];
-		// If the sync unrolling JSON tells us to block the current call, we block it with _deepest
-		if (rec_call_location.isString() && rec_call_location.asString().compare("deepest") == 0) {
-			// The current recursive call is blocked
-			adjustFunctionCalls(caller_def, func_name, func_name + get_deepest_name(),std::stoi(loc), depth);
+		// If the sync unrolling JSON tells us to block the current call, we block it with the _deepest_* functions
+		if (rec_call_location.isString() && (rec_call_location.asString().compare("deepest") == 0 || rec_call_location.asString().compare("block") == 0)) {
+			block_call(rec_call_location, caller_def, func_name, loc, depth);
 		}
 		else {
-			FunctionDef* dup_def = create_unrolling_iteration_dup(original_def, depth, -1); // Create a new unrolled duplication 
+			// Create a new unrolled duplication 
+			FunctionDef* dup_def = create_unrolling_iteration_dup(original_def, depth, -1); 
 			string unrolled_named = func_name + "_" + std::to_string(depth) + "_" + loc;
-			dup_def->decl->name->name = unrolled_named; // Change the name of the new iteration
+			// Change the name of the new iteration
+			dup_def->decl->name->name = unrolled_named; 
 			original_def->insertBeforeTransUnit(dup_def, parsetree->Parse_TOS->transUnit);
-			adjustFunctionCalls(caller_def, caller_def->decl->name->name, unrolled_named, std::stoi(loc),depth);// Redirect the father i-th recursive call to call the new iteration  
-			create_granular_unrolling(func_name, rec_call_location, depth, dup_def, original_def); // Unroll the new iteration
+			// Redirect the father i-th recursive call to call the new iteration  
+			adjustFunctionCalls(caller_def, caller_def->decl->name->name, unrolled_named, std::stoi(loc), depth);
+			// Unroll the new iteration
+			create_granular_unrolling(func_name, rec_call_location, depth, dup_def, original_def);
 
 		}
 	}
@@ -428,11 +475,8 @@ void RVSyncUnroller::addNonDetRecording(FunctionDef* func_defs[2])
 
 	for (int side = 0; side < 2; side++)
 	{
-		
-		// FunctionDef* func_def = func_defs[side]; THIS DOESN'T WORKL FOR SOME REASONS
-		
 		FunctionType* func = (FunctionType*)func_defs[side]->decl->form;
-		FunctionDef* func_def = RVCtool::lookup_function(names[side],parsetrees[side])->u2FunctionDef;
+		FunctionDef* func_def = RVCtool::lookup_function(names[side], parsetrees[side])->u2FunctionDef;
 		// This will be used later as the cond of the nonDet if. This is not realy a variable, we use Variable to parse free text.
 		Variable* non_det_cond = new Variable(non_det_call, func_def->location);
 
@@ -455,7 +499,7 @@ void RVSyncUnroller::addNonDetRecording(FunctionDef* func_defs[2])
 }
 
 /*
-	We add to each recursive call 2 arguments - the current depth where the call was made, 
+	We add to each recursive call 2 arguments - the current depth where the call was made,
 	And its call_site - the position of the recursive from all the recursive call in the function.
 	In the example below:
 	int fib(int n){
@@ -486,7 +530,7 @@ void RVSyncUnroller::addDepthAndLoc()
 
 		// We don't actualy need the old main functions, but I could not find a way to get rid of them and CBMC demands they will be syntactically correct
 		call_site_location = -1;
-		FunctionDef* main_def = RVCtool::lookup_function("rvs"+ std::to_string(side)+"_main", parsetree)->u2FunctionDef;
+		FunctionDef* main_def = RVCtool::lookup_function("rvs" + std::to_string(side) + "_main", parsetree)->u2FunctionDef;
 		process_block((Block*)main_def);
 
 	}
@@ -498,12 +542,12 @@ bool RVSyncUnroller::process(Expression* expr) {
 		FunctionCall* func_call_expr = (FunctionCall*)expr;
 		Variable* v = (Variable*)func_call_expr->function;
 		std::string func_name = v->name->name;
-		if(func_name.compare(cur_func) == 0 || func_name.compare(cur_func_UF) == 0) {
+		if (func_name.compare(cur_func) == 0 || func_name.compare(cur_func_UF) == 0) {
 			Symbol* depth = new Symbol;
 			Symbol* loc = new Symbol;
 			if (call_site_location == -1) {
 				// This is invoked when we call the function from outside, like from main	
-				depth->name ="-1";
+				depth->name = "-1";
 				loc->name = "-1";
 			}
 			else {
@@ -512,11 +556,11 @@ bool RVSyncUnroller::process(Expression* expr) {
 			}
 			func_call_expr->addArg(new Variable(depth, expr->location));
 			func_call_expr->addArg(new Variable(loc, expr->location));
-			
+
 		}
 	}
 	else {
-		ExprVector * sub_exprs = expr->getSubExpressions();
+		ExprVector* sub_exprs = expr->getSubExpressions();
 		for (const auto& sub_expr : *sub_exprs) {
 			process(sub_expr);
 		}

@@ -5,7 +5,6 @@ from requests_toolbelt import MultipartEncoder
 import re
 import sys
 
-
 def html_decode(s):
     """
     Returns the ASCII decoded version of the given HTML string. This does
@@ -34,7 +33,7 @@ def exec_path_crawler(zip_file_name, file_name, func_name):
     # Establish session
     result = requests.get('http://pathcrawler-online.com:8080/doWelcome')
     cookie = result.headers['Set-Cookie'].split(';')[0]
-    print('Session was established with ' + cookie)
+    #print('Session was established with ' + cookie)
     file_content = open(zip_file_name, 'rb').read()
 
     # Remove the ./semcheck/ part because PathCrawler needs only the files names
@@ -59,15 +58,15 @@ def exec_path_crawler(zip_file_name, file_name, func_name):
 
     context = requests.get('http://pathcrawler-online.com:8080/GetDataInit', headers=h)
     #print(context.text)
-    print('Waiting PathCrawler to finish')
+    #print('Waiting PathCrawler to finish')
     # This call block until the task is finished
     result = requests.get('http://pathcrawler-online.com:8080/GetFinished', headers=h)
-    print(result.text)
+    #print(result.text)
     # Get the tests cases. The predicates for each test case are inside.
     tests_data = requests.get(
         'http://pathcrawler-online.com:8080/GetTestCases?timestamp={ts}&from=&to='.format(
             ts=context.json()["timestamp"]), headers=h)
-    print(tests_data.text)
+    #print(tests_data.text)
     return tests_data.json()
 
 
@@ -77,7 +76,7 @@ def compress_file(file_name):
     zf = zipfile.ZipFile(zip_file_name, mode="w")
     zf.write(file_name, file_name.split('/')[2], compress_type=compression)
     zf.close()
-    print('{zf} was created successfully'.format(zf=zip_file_name))
+    #print('{zf} was created successfully'.format(zf=zip_file_name))
     return zip_file_name
 
 
@@ -98,6 +97,7 @@ def parse_predicates(file_name, tests_cases):
             predicates.append(path_predicate)
     with open(file_name + '.pc_res.json', mode='w') as results_file:
         results_file.write(json.dumps(predicates))
+    print("PathCrawler generated those predicates:\n"+json.dumps(predicates)+"\n")
 
 
 def main():

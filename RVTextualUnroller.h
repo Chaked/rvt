@@ -25,7 +25,7 @@ public:
 	void modifyOriginalFunction(FunctionDef* def, int unrolling_threshold);
 
 	bool matchingStatement(Statement* st, const std::string& pair_name);
-	FunctionDef* create_deepest_dup(const FunctionDef* def, const std::string& pair_name);
+	void create_deepest_dup(const FunctionDef* def, const std::string& pair_name);
 
 	void create_uf_deep_func(const std::string& pair_name, const FunctionDef* def, FunctionDef* deep);
 
@@ -36,7 +36,8 @@ public:
 	FunctionDef* create_unrolling_iteration_dup(FunctionDef* def, int i, int unrolling_threshold);
 
 	void adjustFunctionCalls(FunctionDef* unroll_i, int i, int unrolling_threshold, string funcName);
-	void adjustFunctionCalls(FunctionDef* func_def, string funcName, const string change_to, int location_to_change, int current_depth);
+	void adjustFunctionCalls(FunctionDef* func_def, string func_name, const string change_to, int location_to_change, int current_depth);
+	void clear_recursive_calls_changes(FunctionDef* func_def, string func_name);
 	virtual bool process(Symbol* it);
 	bool arithmeticAbstraction(Statement* st);
 	std::string extract_uf_function_name(const std::string& pair_name);
@@ -57,7 +58,9 @@ private:
 	int location; // The location of the recursive call that needs to be changed 
 	int seen; // How many recursive calls we have seen so far
 	int depth; // The current depth of the unrolling instance that is being processed
-	std::vector<int> changed_in_each_depth; // Save the amount of changed recursive calls for each depth 
+	std::vector<int> changed_in_each_depth; // Stores the amount of changed recursive calls for each depth 
+
+	bool clear_replacements; // This flag indicate that the process_block is aimed to replace all the previously replaced recursive calls.
 	/******** END of process() varialbes ********/
 
 
@@ -71,9 +74,10 @@ private:
 
 	void check_and_replace_rec_call(Expression* parentExpr, const std::string& original_name, const int call_location_to_replace, const std::string& redirect_to, int& loc);
 
+	void block_call(Json::Value rec_call_location, FunctionDef* caller_def, const std::string& func_name, const std::string& loc, int depth);
+
 	const string modelAssumeStatement();
 
-protected:
 	std::string get_deepest_name();
 };
 

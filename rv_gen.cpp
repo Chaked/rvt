@@ -3610,12 +3610,25 @@ void RVMainGen::gen_chk_assume_main(const string& assumption, int first_side_to_
 }
 
 
+std::string& replace_all(std::string& s, const std::string& from, const std::string& to)
+{
+	if (!from.empty())
+		for (size_t pos = 0; (pos = s.find(from, pos)) != std::string::npos; pos += to.size())
+			s.replace(pos, from.size(), to);
+	return s;
+}
+
+
 std::string RVGen::convert_assumption_to_klee(const std::string predicate)
 {
 	// Klee has some internal problems when using a lot of && and || in its assumptions
 	// due to the "short-circuit" evaluation that occurs when translating them into
 	// LLVM code. Using & and | rather than && and || prevent this problem.
-	return std::regex_replace(std::regex_replace(predicate, std::regex("&&"), "&"), std::regex("[\|][\|]"), "|");
+	string bitwise_and = std::regex_replace(predicate, std::regex("&&"), "&");
+	// "|" is a special character in regex and is hard to escape (previous attempts have failed).
+	// Therefore we use this ugly self made function replace_all above. God knows why C++ 
+	// has'nt sorted this out yet..
+	return replace_all(bitwise_and, "||", "|");
 }
 
 

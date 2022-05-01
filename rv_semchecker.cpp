@@ -182,7 +182,6 @@ RVCommands::ResCode RVSemChecker::check_semantic_equivalence(int f0_id, const st
 RVCommands::ResCode RVSemChecker::checkRecursiveEquivalence(const std::set<int> idsOfUfs[2], const std::string side0_fpath, const std::string side1_fpath)
 {
 	string side_paths[2] = { side0_fpath, side1_fpath };
-	bool are_equivalent = true;
 	string assumptions[2][3] = { {"1","1","1" },{"1","1","1" } }; // This object will maintain the assumptions that are held on each side, devided to base case, gap case and step case assumptions. Assumptions are set to TRUE by default.
 	list<string>* paths_predicates[2];
 	paths_predicates[0] = getAllPathsPredicates(side_paths, assumptions, 0);// Nothing should be assumed here
@@ -195,10 +194,12 @@ RVCommands::ResCode RVSemChecker::checkRecursiveEquivalence(const std::set<int> 
 		for (const string& pp1 : *paths_predicates[1]) {
 			assumptions[0][STEPCASE] = pp0;
 			assumptions[1][STEPCASE] = pp1;
-			if (!checkAssumptions(side_paths, assumptions, CHECK_STEPS_COEXIST)) 
+			if (!checkAssumptions(side_paths, assumptions, CHECK_STEPS_COEXIST)) {
 				// Check the steps can co-exist. If they can't, the pair are vacuously 
 				// equivalent upon assuming those steps.
+				rv_errstrm << "paths unfeasible - SKIPPING\n";
 				continue;
+			}
 			string sync_unrolling = generateSyncUnrolling(side_paths, assumptions);// !BASECASE && STEPCASE 
 
 			// If we could not find a sync unrolling, that means RVT compares the basecases
@@ -211,13 +212,14 @@ RVCommands::ResCode RVSemChecker::checkRecursiveEquivalence(const std::set<int> 
 
 			assumptions[0][GAPCASE] = getBaseCasePrecondition(side_paths, assumptions, 0, sync_unrolling);// BASECASE || STEPCASE 
 			assumptions[1][GAPCASE] = getBaseCasePrecondition(side_paths, assumptions, 1, sync_unrolling);// BASECASE || STEPCASE 
-			bool base_equivalance = proveExtendedBaseCase(side_paths, assumptions, sync_unrolling);// GAPCASE 
+			bool base_equivalance = proveExtendedBaseCase(side_paths, assumptions, sync_unrolling);// GAPCASE
 			bool step_equivalance = proveStepCase(side_paths, assumptions, sync_unrolling);// !GAPCASE && STEPCASE
-			are_equivalent = are_equivalent && base_equivalance && step_equivalance;
-		}
+			if (!base_equivalance || !step_equivalance)
+				return  RVCommands::ResCode::FAIL;
+		}	
 	}
 
-	return are_equivalent ? RVCommands::ResCode::SUCCESS : RVCommands::ResCode::FAIL;
+	return RVCommands::ResCode::SUCCESS;
 }
 
 
@@ -261,6 +263,10 @@ std::string RVSemChecker::getBaseCasePrecondition(const std::string side_paths[2
 
 std::string RVSemChecker::generateSyncUnrolling(const std::string side_paths[2], const std::string assumptions[2][3])
 {
+	// Generating a sync unrolling is currently a heavy task that should be avoided if there is no need.
+	// Therefor, we check if the provided STEPCASE assumptions conjoined with the negation of the BASECASE
+	// assumptions are satisfiable. In cases where the STEPCASE assumptions are contained in the BASECASE
+	// assumptions, the sync unrolling generation attempt is a waste of time. 
 	if (!checkAssumptions(side_paths, assumptions, CHECK_SU_ASSUMPTIONS))
 		return "";
 	string file_path = createVerificationTask(side_paths, assumptions, SYNC_UNROLLING, "");
@@ -306,6 +312,7 @@ bool RVSemChecker::proveStepCase(const std::string side_paths[2], const std::str
 			resstr.assign("failed the semantic check");
 		rv_errstrm << DBG_INFO << "Function pair \"" << m_current_pair->name << "\" " << resstr << ".\n";
 	}
+	rv_errstrm << "VERIFICATION " << (chkres ? "SUCCESSFUL\n" : "FAILED\n");
 	return chkres;
 }
 
@@ -808,12 +815,14 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 		unrollSide(0, m_current_pair->side_name[0], ren, sync_unrolling, mode);
 		unrollSide(1, m_current_pair->side_name[1], ren, sync_unrolling, mode);
 		m_temps.flush();
-		if (mode == BASECASE_PRECONDITION) {
-			// When we unroll using the sync unrolling, there are some recursive calls
+		if (!sync_unrolling.empty() && mode == BASECASE_PRECONDITION) {
+			// When we unroll using the sync unrolling, there might be some recursive calls
 			// that are not addressed in the sync unroll and we need to block them like we block 
-			// in the GET_ALL_PATHS mode. 
+			// calls in the GET_ALL_PATHS mode with an empty unroll. This is common for complex step recursions.
+			
 			unrollSide(0, m_current_pair->side_name[0], ren, "", GET_ALL_PATHS);
 			unrollSide(1, m_current_pair->side_name[1], ren, "", GET_ALL_PATHS);
+			
 			m_temps.flush();
 		}
 	}

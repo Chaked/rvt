@@ -1,11 +1,12 @@
-//Classic Fibonacci
-
-int f(int n) {
-    if (n < 1) return 0;
-    if (n == 1) return 1;
-    return f(n - 1) + f(n - 2);
+int p(int n, int m) {
+    if (m < 1 || n < 1 || m > n)
+        return 0;
+    if (m == 1 || n == 1 || m == n)
+        return 1;
+    return  p(n - 1, m - 1) + p(n - 1, m);
 }
 int main() {
-    int n;
-    return f(n);
+    int n, m;
+    return p(n, m);
 }
+

@@ -29,7 +29,7 @@ class RVMain
 
   public:
 	bool disable_rvt_semantic_check;
-	bool disable_reve_semantic_check;
+	bool enable_reve_semantic_check;
 
   protected:
 	static const std::string UNINITED;

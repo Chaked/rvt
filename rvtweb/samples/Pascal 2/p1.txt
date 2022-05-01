@@ -1,0 +1,13 @@
+int p(int n, int m) {
+    if (m == 1 || n == 1 || m == n)
+        return 1;
+    if (m > 0 && n > 0 && m <= n)
+        return p(n - 1, m - 1) + p(n - 1, m);
+    return 0;
+}
+
+int main() {
+    int n, m;
+    return p(n, m);
+}
+

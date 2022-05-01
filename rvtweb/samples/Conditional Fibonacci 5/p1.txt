@@ -8,4 +8,4 @@ int f(int n){
 int main(){
     int n;
     return f(n);
-}
+} 

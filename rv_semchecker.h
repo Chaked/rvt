@@ -30,7 +30,7 @@ public:
 	RVCommands::ResCode check_semantic_equivalence(int f0_id, const std::set<int> idsOfUfs[2], std::string side0_fpath, std::string side1_fpath, const bool apply_CS_PART_EQ);
 	const RVFuncPair* getMainPair(void) const { return m_mainPair; }
 	enum FileGenerationMode { GET_ALL_PATHS, BASECASE_PROOF, BASECASE_PRECONDITION,STEPCASE_PROOF, SYNC_UNROLLING, CHECK_STEPS_COEXIST,CHECK_SU_ASSUMPTIONS,UNDEFINED,NO_CS_PART_EQ };
-	enum Cases { BASECASE, GAPCASE, STEPCASE };
+	enum Cases { BASECASE, GAPCASE, STEPCASE };// TODO: Add documantation for those modes
 
 private:
 	
