@@ -27,9 +27,9 @@ public:
 	RVSemChecker(const RVMain&);
 	virtual ~RVSemChecker();
 
-	RVCommands::ResCode check_semantic_equivalence(int f0_id, const std::set<int> idsOfUfs[2], std::string side0_fpath, std::string side1_fpath, const bool apply_CS_PART_EQ);
+	RVCommands::ResCode check_semantic_equivalence(int f0_id, const std::set<int> idsOfUfs[2], std::string side0_fpath, std::string side1_fpath, const bool apply_MRC_PART_EQ);
 	const RVFuncPair* getMainPair(void) const { return m_mainPair; }
-	enum FileGenerationMode { GET_ALL_PATHS, BASECASE_PROOF, BASECASE_PRECONDITION,STEPCASE_PROOF, SYNC_UNROLLING, CHECK_STEPS_COEXIST,CHECK_SU_ASSUMPTIONS,UNDEFINED,NO_CS_PART_EQ };
+	enum FileGenerationMode { GET_ALL_PATHS, BASECASE_PROOF, BASECASE_PRECONDITION,STEPCASE_PROOF, SYNC_UNROLLING, CHECK_STEPS_COEXIST,CHECK_SU_ASSUMPTIONS, BLOCK_UNADDRESSED, UNDEFINED,NO_CS_PART_EQ };
 	enum Cases { BASECASE, GAPCASE, STEPCASE };// TODO: Add documantation for those modes
 
 private:
@@ -68,7 +68,7 @@ private:
 	std::string getUnrollFileName(std::string funcName, int side);
 	bool checkBaseCaseEquivalence( const std::string& pair_name, int side_thresholds[2] );
 	std::string createVerificationTask(const std::string side_paths[2], const string assumptions[2][3], const FileGenerationMode mode, const string sync_unroll);
-	RVCommands::ResCode checkRecursiveEquivalence(const std::set<int> idsOfUfs[2], const std::string side0_fpath, const std::string side1_fpath);
+	RVCommands::ResCode checkMRCEquivalence(const std::set<int> idsOfUfs[2], const std::string side0_fpath, const std::string side1_fpath);
 	std::list<std::string>* getAllPathsPredicates(const std::string side_paths[2], const std::string assumptions[2][3], int side);
 	std::string getBaseCasePrecondition(const std::string side_paths[2], const std::string assumptions[2][3], int side,const string sync_unrolling);
 	std::string generateSyncUnrolling(const std::string side_paths[2],const std::string assumptions[2][3]);

@@ -31,10 +31,10 @@ def execute_klee():
         'clang -I /home/klee/klee-build/include -emit-llvm -c -g -O0 -Xclang -disable-O0-optnone -o {outfile} {infile}'.format(
             outfile=bcfile, infile=cfile))
     # Run KLEE on the generated file
-    res = exec_cmd('klee {file}'.format(file=bcfile))
+    res = exec_cmd('klee -max-time=2min {file}'.format(file=bcfile))
 
     shutil.rmtree(execution_dir)
-    if 'KLEE: ERROR:' in res:
+    if 'KLEE: ERROR:' in res or 'HaltTimer invoked' in res:
         print('Sending RVT that the VERIFICATION FAILED')
         return 'VERIFICATION FAILED'
     else:

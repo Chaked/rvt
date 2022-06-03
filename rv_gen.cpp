@@ -3424,10 +3424,11 @@ bool RVMainGen::gen_sync_unroll_assert(int nItems, Decl** items[2], std::string&
 			arr_name[side] = RECORD_ARR_PREFIX(side) + arg_name;
 			size_name[side] = RECORD_SIZE_PREFIX(side) + arg_name;
 		}
-		assertion += "!set_equal(" + arr_name[0] + ", " + size_name[0] + ", " + arr_name[1] + ", " + size_name[1] + ")";
+		assertion += "set_equal(" + arr_name[0] + ", " + size_name[0] + ", " + arr_name[1] + ", " + size_name[1] + ")";
 		assumption += size_name[0] + " > 1 && " + size_name[1] + " > 1 ";
 
 	}
+	assertion = "!(" + assertion + ")";
 	temps.gen_assert_su(assertion, assumption, ACT_BY);
 	return false;
 }
@@ -3646,8 +3647,8 @@ void RVMainGen::gen_premain_assumptions()
 		side_assumption[0] = convert_assumption_to_klee(adjust_var_names(side_assumption[0], 0));
 		side_assumption[1] = "(" + assumptions[1][RVSemChecker::GAPCASE] + ")";
 		side_assumption[1] = convert_assumption_to_klee(adjust_var_names(side_assumption[1], 1));
-		temps.print(" klee_assume(" + side_assumption[0] + ");\n");
-		temps.print(" klee_assume(" + side_assumption[1] + ");\n");
+		// The extended basecase is the union of both base cases
+		temps.print(" klee_assume((" + side_assumption[0] + ") | ("+ side_assumption[1] +"));\n"); 
 		break;
 	}
 	case RVSemChecker::BASECASE_PRECONDITION: {// Uses PathCrawler - assume BASECASE || STEPCASE
@@ -3661,11 +3662,13 @@ void RVMainGen::gen_premain_assumptions()
 		break;
 	}
 	case RVSemChecker::STEPCASE_PROOF: { // assume !GAPCASE && STEPCASE
+		string negated_bc = "!((" + adjust_var_names(assumptions[0][RVSemChecker::GAPCASE],0) +") || (" + adjust_var_names(assumptions[1][RVSemChecker::GAPCASE],1) + "))";
 		string side_assumption[2];
-		side_assumption[0] = "(!(" + assumptions[0][RVSemChecker::GAPCASE] + ") && (" + assumptions[0][RVSemChecker::STEPCASE] + "))";
+		side_assumption[0] = "(" + assumptions[0][RVSemChecker::STEPCASE] + ")";
 		side_assumption[0] = adjust_var_names(side_assumption[0], 0);
-		side_assumption[1] = "(!(" + assumptions[1][RVSemChecker::GAPCASE] + ") && (" + assumptions[1][RVSemChecker::STEPCASE] + "))";
+		side_assumption[1] = "(" + assumptions[1][RVSemChecker::STEPCASE] + ")";
 		side_assumption[1] = adjust_var_names(side_assumption[1], 1);
+		temps.print(" __CPROVER_assume(" + negated_bc + ");\n");
 		temps.print(" __CPROVER_assume(" + side_assumption[0] + ");\n");
 		temps.print("  __CPROVER_assume(" + side_assumption[1] + ");\n");
 		break;

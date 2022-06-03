@@ -2,8 +2,8 @@
 
 
 
-RVTextualUnroller::RVTextualUnroller(Project* _tree, DeepestMode _deepest_mode, ModelChecker _model)
-	: RVWalk(/*decl_to_symbol =*/ true), parsetree(_tree), deepest_mode(_deepest_mode), model(_model) {
+RVTextualUnroller::RVTextualUnroller(Project* _tree, DeepestMode _deepest_mode, ModelChecker _model, bool _create_deepest)
+	: RVWalk(/*decl_to_symbol =*/ true), parsetree(_tree), deepest_mode(_deepest_mode), model(_model), create_deepest(_create_deepest) {
 	granular_process = false;
 	clear_replacements = false;
 }
@@ -44,9 +44,9 @@ void RVTextualUnroller::add_unrolling_functions(const std::string& func_name, co
 	// need to create the deepest_empty duplication. This is becuase when we
 	// handle a gap case, we need to assume false only on the deepest frame, and block the
 	// others with an empty unroll. Hence, both _deepest functions ought to be created. The 
-	// deepest_empty dup is created in the followin 
-	// unrollSide(<side>, m_current_pair->side_name[0], ren, "", GET_ALL_PATHS) in 
-	// createVerificationTask.
+	// deepest_empty dup is created in the following line:
+	deepest_mode = EMPTY_UNROLL;
+	create_deepest_dup(original_def, func_name);
 		
 }
 
@@ -100,10 +100,13 @@ bool RVTextualUnroller::matchingStatement(Statement* st, const std::string& pair
 
 void RVTextualUnroller::create_deepest_dup(const FunctionDef* def, const std::string& pair_name)
 {
-	// If the deepest duplication was already created, return it instead of creating a new one
+	/*// If the deepest duplication was already created, return it instead of creating a new one
 	SymEntry* previous_def = RVCtool::lookup_function(def->decl->name->name + get_deepest_name(), parsetree);
 	if (previous_def != NULL) return;
-	
+	THIS DOES NOT WORK FOR SOME REASONS :( 
+	Instead we do this:*/
+	if (!create_deepest) return;
+
 	FunctionDef* deep = (FunctionDef*)def->dup();
 
 	switch (deepest_mode) {
@@ -134,7 +137,6 @@ FunctionDef* RVTextualUnroller::create_unrolling_iteration_dup(FunctionDef* def,
 	stringstream ss;
 
 	FunctionDef* unroll_i = (FunctionDef*)def->dup();
-
 
 	ss << funcName << "_unroll_" << i;
 	unroll_i->decl->name->name = ss.str();
@@ -182,7 +184,7 @@ void RVTextualUnroller::adjustFunctionCalls(FunctionDef* func_def, string func_n
 
 bool RVTextualUnroller::process(Symbol* it) {
 
-	if (it->name.compare(curFunc) == 0 || it->name.compare(curFuncUf) == 0) {
+	if (!clear_replacements && (it->name.compare(curFunc) == 0 || it->name.compare(curFuncUf) == 0)) {
 		if (granular_process) {
 			// We want to change only the #<location> recursive call.
 			if ((seen++ + changed_in_each_depth[depth]) == location) {
@@ -193,8 +195,7 @@ bool RVTextualUnroller::process(Symbol* it) {
 		else {
 			it->name = curPostFix;
 		}
-	}
-	if (clear_replacements && it->name.rfind(curFunc + "_",0) == 0) {
+	} else if (clear_replacements && it->name.rfind(curFunc + "_",0) == 0) {
 		it->name = curFunc;
 	}
 	return true;
@@ -230,6 +231,7 @@ const RVTextualUnroller::ModelChecker RVTextualUnroller::modeToModel(const RVSem
 	case RVSemChecker::STEPCASE_PROOF:
 	case RVSemChecker::SYNC_UNROLLING: return RVTextualUnroller::CBMC;
 	case RVSemChecker::GET_ALL_PATHS:
+	case RVSemChecker::BLOCK_UNADDRESSED:
 	case RVSemChecker::BASECASE_PRECONDITION: return RVTextualUnroller::PATH_CRAWLER;
 	case RVSemChecker::BASECASE_PROOF: return RVTextualUnroller::KLEE;
 	default:
@@ -242,6 +244,7 @@ const RVTextualUnroller::DeepestMode RVTextualUnroller::modeToDeepestMode(const 
 	switch (mode)
 	{
 	case RVSemChecker::STEPCASE_PROOF: return CALL_UF;
+	case RVSemChecker::BLOCK_UNADDRESSED:
 	case RVSemChecker::BASECASE_PRECONDITION: return ASSUME_FALSE;
 	case RVSemChecker::GET_ALL_PATHS: return EMPTY_UNROLL;
 	default:

@@ -101,7 +101,7 @@ private:
 	ofstream& m_rvLog;
 };
 
-RVCommands::ResCode RVSemChecker::check_semantic_equivalence(int f0_id, const std::set<int> idsOfUfs[2], std::string side0_fpath, std::string side1_fpath, const bool apply_CS_PART_EQ)
+RVCommands::ResCode RVSemChecker::check_semantic_equivalence(int f0_id, const std::set<int> idsOfUfs[2], std::string side0_fpath, std::string side1_fpath, const bool apply_MRC_PART_EQ)
 {
 
 	RVFuncPair* pfp = rv_ufs.getFuncPairById(f0_id, 0, true);
@@ -163,26 +163,26 @@ RVCommands::ResCode RVSemChecker::check_semantic_equivalence(int f0_id, const st
 	if (chkres && baseCaseChkres)
 		return RVCommands::SUCCESS;
 	// If the normal proof failed, we will try the complex step proof. We try this after
-	// the noraml proof because it requires a lot of computing efforts.
-	else if (apply_CS_PART_EQ) { 
+	// the normal proof because it requires a lot of computing efforts.
+	else if (apply_MRC_PART_EQ) {
 		decision_params.pIdsOfUfs_0 = idsOfUfs;
 		decision_params.pIdsOfUfs_1 = idsOfUfs + 1;
-		if (DBG)  rv_errstrm << "Trying to apply CS_PART_EQ\n";
+		if (DBG)  rv_errstrm << "Trying to apply MRC-PART-EQ\n";
 		m_current_pair = pfp;
-		RVCommands::ResCode res = checkRecursiveEquivalence(idsOfUfs, side0_fpath, side1_fpath);
+		RVCommands::ResCode res = checkMRCEquivalence(idsOfUfs, side0_fpath, side1_fpath);
 		if (res == RVCommands::ResCode::SUCCESS)
 			return res;
-		// If CS_PART_EQ failed, continue normally.
+		// If (MRC-PART-EQ) failed, continue normally.
 	}
 
 	return RVCommands::FAIL;
 }
 
-// The implemantation of CS-PART-EQ
-RVCommands::ResCode RVSemChecker::checkRecursiveEquivalence(const std::set<int> idsOfUfs[2], const std::string side0_fpath, const std::string side1_fpath)
+// The implementation of CS-PART-EQ
+RVCommands::ResCode RVSemChecker::checkMRCEquivalence(const std::set<int> idsOfUfs[2], const std::string side0_fpath, const std::string side1_fpath)
 {
 	string side_paths[2] = { side0_fpath, side1_fpath };
-	string assumptions[2][3] = { {"1","1","1" },{"1","1","1" } }; // This object will maintain the assumptions that are held on each side, devided to base case, gap case and step case assumptions. Assumptions are set to TRUE by default.
+	string assumptions[2][3] = { {"1","1","1" },{"1","1","1" } }; // This object will maintain the assumptions that are held on each side, divided to base case, gap case and step case assumptions. Assumptions are set to TRUE by default.
 	list<string>* paths_predicates[2];
 	paths_predicates[0] = getAllPathsPredicates(side_paths, assumptions, 0);// Nothing should be assumed here
 	paths_predicates[1] = getAllPathsPredicates(side_paths, assumptions, 1);// Nothing should be assumed here
@@ -210,10 +210,10 @@ RVCommands::ResCode RVSemChecker::checkRecursiveEquivalence(const std::set<int> 
 				if (flat_unrolling_checked) continue;
 				else flat_unrolling_checked = true;
 
-			assumptions[0][GAPCASE] = getBaseCasePrecondition(side_paths, assumptions, 0, sync_unrolling);// BASECASE || STEPCASE 
-			assumptions[1][GAPCASE] = getBaseCasePrecondition(side_paths, assumptions, 1, sync_unrolling);// BASECASE || STEPCASE 
-			bool base_equivalance = proveExtendedBaseCase(side_paths, assumptions, sync_unrolling);// GAPCASE
-			bool step_equivalance = proveStepCase(side_paths, assumptions, sync_unrolling);// !GAPCASE && STEPCASE
+			assumptions[0][GAPCASE] = getBaseCasePrecondition(side_paths, assumptions, 0, sync_unrolling);// assumes BASECASE || STEPCASE 
+			assumptions[1][GAPCASE] = getBaseCasePrecondition(side_paths, assumptions, 1, sync_unrolling);// assumes BASECASE || STEPCASE 
+			bool base_equivalance = proveExtendedBaseCase(side_paths, assumptions, sync_unrolling);// assumes GAPCASE
+			bool step_equivalance = proveStepCase(side_paths, assumptions, sync_unrolling);// assumes !GAPCASE && STEPCASE
 			if (!base_equivalance || !step_equivalance)
 				return  RVCommands::ResCode::FAIL;
 		}	
@@ -255,6 +255,7 @@ bool RVSemChecker::checkAssumptions(const std::string side_paths[2], const std::
 
 std::string RVSemChecker::getBaseCasePrecondition(const std::string side_paths[2], const std::string assumptions[2][3], int side, const string sync_unrolling)
 {
+
 	string file_path = createVerificationTask(side_paths, assumptions, BASECASE_PRECONDITION, sync_unrolling);
 	if (file_path.empty())
 		return "";
@@ -263,10 +264,11 @@ std::string RVSemChecker::getBaseCasePrecondition(const std::string side_paths[2
 
 std::string RVSemChecker::generateSyncUnrolling(const std::string side_paths[2], const std::string assumptions[2][3])
 {
-	// Generating a sync unrolling is currently a heavy task that should be avoided if there is no need.
-	// Therefor, we check if the provided STEPCASE assumptions conjoined with the negation of the BASECASE
-	// assumptions are satisfiable. In cases where the STEPCASE assumptions are contained in the BASECASE
-	// assumptions, the sync unrolling generation attempt is a waste of time. 
+	/* Generating a sync unrolling is currently a heavy task that should be avoided
+	if there is no need. Therefor, we check if the provided STEPCASE assumptions 
+	conjoined with the negation of the BASECASE assumptions are satisfiable. In cases
+	where the STEPCASE assumptions are contained in the BASECASE assumptions, the 
+	sync unrolling generation attempt is a waste of time. */
 	if (!checkAssumptions(side_paths, assumptions, CHECK_SU_ASSUMPTIONS))
 		return "";
 	string file_path = createVerificationTask(side_paths, assumptions, SYNC_UNROLLING, "");
@@ -753,6 +755,13 @@ bool RVSemChecker::proveBaseCase(const std::string& pair_name, std::string side0
 	return checkBaseCaseEquivalence(pair_name, side_unwind);
 }
 
+
+/*
+* This function creates all the verification tasks for (MRC-PART-EQ).
+* The full range of verification tasks that can be created here are described
+* in Documentation/MRC-PART-EQ/README.md.
+* This function returns the created file's path. 
+*/
 //keep_all_code has to be true for this to work.
 std::string RVSemChecker::createVerificationTask(const std::string side_paths[2], const string assumptions[2][3], const FileGenerationMode mode, const string sync_unrolling)
 {
@@ -816,12 +825,13 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 		unrollSide(1, m_current_pair->side_name[1], ren, sync_unrolling, mode);
 		m_temps.flush();
 		if (!sync_unrolling.empty() && mode == BASECASE_PRECONDITION) {
-			// When we unroll using the sync unrolling, there might be some recursive calls
-			// that are not addressed in the sync unroll and we need to block them like we block 
-			// calls in the GET_ALL_PATHS mode with an empty unroll. This is common for complex step recursions.
+			/* When we unroll using the sync unrolling, there might be some recursive
+			   calls that are not addressed in the sync-unrolling and we need to
+			   block them with an assume false (because they should not be reached).
+			   This is common for complex step recursions.*/
 			
-			unrollSide(0, m_current_pair->side_name[0], ren, "", GET_ALL_PATHS);
-			unrollSide(1, m_current_pair->side_name[1], ren, "", GET_ALL_PATHS);
+			unrollSide(0, m_current_pair->side_name[0], ren, "", BLOCK_UNADDRESSED);
+			unrollSide(1, m_current_pair->side_name[1], ren, "", BLOCK_UNADDRESSED);
 			
 			m_temps.flush();
 		}
@@ -838,6 +848,9 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 		string aufname("");
 		rv_ufs.decide_ufs_fname(aufname, decision_params, m_mainPair);
 
+		// This is here to support Maor's abstract interpretation part, but
+		// it currently does not work due to API changes in framaC that ought
+		// to be fixed. 
 		RVFramaSum sum0(rv_parser.side_parsetree[0], &m_temps, &rv_commands);
 		sum0.start(frama);
 		RVFramaSum sum1(rv_parser.side_parsetree[1], &m_temps, &rv_commands);
@@ -993,7 +1006,9 @@ void RVSemChecker::unrollSide(int side, const std::string& func_name, RVRenameTr
 {
 	RVTextualUnroller::DeepestMode deepest_mode = RVTextualUnroller::modeToDeepestMode(mode);
 	RVTextualUnroller::ModelChecker model = RVTextualUnroller::modeToModel(mode);
-	RVTextualUnroller* textualUnroller = new RVTextualUnroller(ren[side]->parsetree, deepest_mode, model);
+	// When we block unaddressed recursive calls (due to sync-unrolling), the deepest frame was created before 
+	// and declaring it again is bad.
+	RVTextualUnroller* textualUnroller = new RVTextualUnroller(ren[side]->parsetree, deepest_mode, model,mode != BLOCK_UNADDRESSED);
 	if (sync_unrolling.empty()) // If there is no sync_unrolling, unroll everything zero times.
 		textualUnroller->add_unrolling_functions(getRVname(func_name, side), 0);
 	else

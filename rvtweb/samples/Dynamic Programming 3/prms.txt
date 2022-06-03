@@ -1,1 +1,0 @@
--sprtbase -nooutline_funcs   

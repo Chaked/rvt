@@ -16,7 +16,7 @@ public:
 	enum ModelChecker { CBMC, PATH_CRAWLER, KLEE };
 	enum DeepestMode { ASSUME_FALSE, CALL_UF, EMPTY_UNROLL, UNDEFINED};
 
-	RVTextualUnroller(Project* _tree, DeepestMode deepest_mode = ASSUME_FALSE, ModelChecker model = CBMC );
+	RVTextualUnroller(Project* _tree, DeepestMode deepest_mode = ASSUME_FALSE, ModelChecker model = CBMC , bool create_deepest = true);
 	virtual ~RVTextualUnroller();
 	void add_unrolling_functions(const std::string& pair_name, int unrolling_threshold);
 	void add_unrolling_functions(const std::string& func_name, const int side, const std::string& sync_unrolling);
@@ -48,6 +48,7 @@ private:
 
 	DeepestMode deepest_mode;
 	ModelChecker model;
+	bool create_deepest;
 
 	/******** process() varialbes ********/
 	string curFunc;
