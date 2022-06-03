@@ -1,3 +1,5 @@
+@@@ This file is from 2012 and might contain outdated info such as how to set up RVT. 
+
 This file contains:
 1. Install.
 2. Tips for developers.
@@ -233,14 +235,14 @@ F(int i){
      return F(i-1);    //ret = UF_ret(i-1), g = UF_g(i-1);
 }
 
-F’(int i){
+FÂ’(int i){
      if (i < 0) {return 1;}
      g' := 2;
      return F'(i-1);    //ret' = UF_ret(i-1), g' = UF_g(i-1);
 }
  
 
-The input to F (and F’) = {i} and the output = {ret, g}. Here “ret” denotes the return of F (and F’).
+The input to F (and FÂ’) = {i} and the output = {ret, g}. Here Â“retÂ” denotes the return of F (and FÂ’).
  
 Since the read set is {i}, the recursive calls will be replaced by the lines in comments. This will prove F,F' to be equivalent although they are not. So the solution is to make g an input to the UF. 
 What's happening here? in the base case g retains its old value, which means that implicitly g is an input to the function.  Hence we must make it an input.
