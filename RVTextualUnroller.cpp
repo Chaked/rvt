@@ -2,8 +2,8 @@
 
 
 
-RVTextualUnroller::RVTextualUnroller(Project* _tree, DeepestMode _deepest_mode, ModelChecker _model, bool _create_deepest)
-	: RVWalk(/*decl_to_symbol =*/ true), parsetree(_tree), deepest_mode(_deepest_mode), model(_model), create_deepest(_create_deepest) {
+RVTextualUnroller::RVTextualUnroller(Project* _tree, DeepestMode _deepest_mode, ModelChecker _model, bool _create_deepest, string _basecase_precondition)
+	: RVWalk(/*decl_to_symbol =*/ true), parsetree(_tree), deepest_mode(_deepest_mode), model(_model), create_deepest(_create_deepest), basecase_precondition(_basecase_precondition){
 	granular_process = false;
 	clear_replacements = false;
 }
@@ -40,13 +40,18 @@ void RVTextualUnroller::add_unrolling_functions(const std::string& func_name, co
 	create_granular_unrolling(func_name, unrolling, 0, original_def, original_def);
 	// Create and add the deepest duplications if it doesn't exist
 	create_deepest_dup(original_def, func_name);
+	// If we unroll to create the extended basecase precondition we want to toggle the flag
+	// when reaching a base case.
+	if (deepest_mode != CALL_UF) toggle_flag_upon_basecases(original_def);
 	// When we use ASSUME_FALSE (when trying to generate the basecase precondition), we also
-	// need to create the deepest_empty duplication. This is becuase when we
+	// need to create the deepest_empty duplication. This is because when we
 	// handle a gap case, we need to assume false only on the deepest frame, and block the
 	// others with an empty unroll. Hence, both _deepest functions ought to be created. The 
 	// deepest_empty dup is created in the following line:
 	deepest_mode = EMPTY_UNROLL;
 	create_deepest_dup(original_def, func_name);
+
+	
 		
 }
 
@@ -138,14 +143,36 @@ FunctionDef* RVTextualUnroller::create_unrolling_iteration_dup(FunctionDef* def,
 
 	FunctionDef* unroll_i = (FunctionDef*)def->dup();
 
+	// For granular unrolling, the name is set in the function that calls this function.
 	ss << funcName << "_unroll_" << i;
 	unroll_i->decl->name->name = ss.str();
+
 
 	if (unrolling_threshold > -1) adjustFunctionCalls(unroll_i, i, unrolling_threshold, funcName);
 
 	clear_recursive_calls_changes(unroll_i, funcName);
 
 	return unroll_i;
+}
+
+void RVTextualUnroller::toggle_flag_upon_basecases(FunctionDef* func_def)
+{
+	
+	FunctionType* func = (FunctionType*)func_def->decl->form;
+	//FunctionDef* func_def = RVCtool::lookup_function(func_name, parsetree)->u2FunctionDef;
+		
+	// I tried several ways to create the then_block for the IfStemnt bellow, and nothing work. So I went the ugly way - I created the block textually, and wrapped it with whatever it took to feed the IfStemnt c'tor.
+	string then_block = "basecase_reached = 1";
+	Symbol* then = new Symbol();
+	then->name = then_block;
+	// This is not really a variable, we use Variable to parse free text.
+	Symbol* toggle_flag_cond_sym = new Symbol();
+	toggle_flag_cond_sym->name = basecase_precondition;
+	Variable* toggle_flag_cond_var = new Variable(toggle_flag_cond_sym, func_def->location);
+
+	Statement* if_basecase = new IfStemnt(toggle_flag_cond_var, new ExpressionStemnt(new Variable(then, func_def->location), func_def->location), func_def->location);
+	// Add the condition to the beginning of the function.
+	func_def->head->insertBefore(if_basecase, func_def);
 }
 
 
@@ -353,6 +380,32 @@ void RVTextualUnroller::block_call(Json::Value rec_call_location, FunctionDef* c
 	}
 }
 
+// We don't actually create a main function, but rather warp the original function with a new function that calls the original function and then asserts we have gone through a basecase.
+void RVTextualUnroller::create_main_for_basecase_precondition(const string& func_name, const string& main_name) {
+	
+	FunctionDef* func_def = RVCtool::lookup_function(func_name, parsetree)->u2FunctionDef;
+	// We will change the main function to be the wrapping function 
+	FunctionDef* main_def = RVCtool::lookup_function(main_name, parsetree)->u2FunctionDef;
+
+	FunctionType* func = (FunctionType*)func_def->decl->form;
+	// Change the original function name as it will be called from the wrapping function.
+	func_def->decl->name->name = "og_" + func_name;
+	// Create the main's body. It simply call the function and then assert the basecase flag
+	string main_body = "\n\tog_"+func_name+"(";
+	for (int i = 0; i < func->nArgs; i++) {
+		main_body += func->args[i]->name->name;
+		main_body += (i < func->nArgs - 1) ? "," : "";
+	}
+	main_body += ");\n\tif(!basecase_reached) pathcrawler_assume(0 == 1)";
+	Symbol* body = new Symbol();
+	body->name = main_body;
+	// Again, we use Variable to parse free text.
+	main_def->head = new ExpressionStemnt(new Variable(body, main_def->location), main_def->location);
+	main_def->head->next = new ReturnStemnt(new IntConstant(0, false, main_def->location), main_def->location); // If the functions is void, this should have no return value, but PathCrawler fails in case of void functions anyways for some unknown reasons so I left it returning a value.
+	main_def->decl->form = func; // Change main signature to be the one of the function it wraps.
+	main_def->decl->name->name =  func_name; // Change the main name to be the function name. This way everything else can be left untouched.
+}
+
 
 bool RVTextualUnroller::create_granular_unrolling(const std::string& func_name, const Json::Value& root, unsigned short depth, FunctionDef* caller_def, FunctionDef* original_def)
 {
@@ -380,6 +433,9 @@ bool RVTextualUnroller::create_granular_unrolling(const std::string& func_name, 
 			string unrolled_named = func_name + "_" + std::to_string(depth) + "_" + loc;
 			// Change the name of the new iteration
 			dup_def->decl->name->name = unrolled_named; 
+			// If we unroll to create the extended basecase precondition we want to toggle the flag
+			// when reaching a base case.
+			if(deepest_mode!=CALL_UF) toggle_flag_upon_basecases(dup_def);
 			original_def->insertBeforeTransUnit(dup_def, parsetree->Parse_TOS->transUnit);
 			// Redirect the father i-th recursive call to call the new iteration  
 			adjustFunctionCalls(caller_def, caller_def->decl->name->name, unrolled_named, std::stoi(loc), depth);
@@ -479,6 +535,7 @@ void RVSyncUnroller::addNonDetRecording(FunctionDef* func_defs[2])
 	for (int side = 0; side < 2; side++)
 	{
 		FunctionType* func = (FunctionType*)func_defs[side]->decl->form;
+		// TODO: This might be redundant and can be replaced with func_defs[i]... CHECK THIS!
 		FunctionDef* func_def = RVCtool::lookup_function(names[side], parsetrees[side])->u2FunctionDef;
 		// This will be used later as the cond of the nonDet if. This is not realy a variable, we use Variable to parse free text.
 		Variable* non_det_cond = new Variable(non_det_call, func_def->location);

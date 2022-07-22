@@ -223,6 +223,7 @@ RVCommands::ResCode RVSemChecker::checkMRCEquivalence(const std::set<int> idsOfU
 }
 
 
+
 std::list<std::string>* RVSemChecker::getAllPathsPredicates(const std::string side_paths[2], const std::string assumptions[2][3], int side) {
 	string file_path = createVerificationTask(side_paths, assumptions, GET_ALL_PATHS, "");
 	if (file_path.empty())
@@ -799,6 +800,11 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 		m_temps.print("#include \"../../klee_src/include/klee/klee.h\"\n");
 		m_temps.print("#include <assert.h>");
 	}
+	if (mode == BASECASE_PRECONDITION) {
+		// Add a flag that would be toggled when a basecase is reached.
+		m_temps.print("int basecase_reached = 0;\n");
+		m_temps.flush();
+	}
 
 	m_temps.set_max_records(max_records);
 
@@ -820,9 +826,11 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 		return "";
 	}
 
+
+
 	if (mode == BASECASE_PRECONDITION || mode == STEPCASE_PROOF || mode == GET_ALL_PATHS) {
-		unrollSide(0, m_current_pair->side_name[0], ren, sync_unrolling, mode);
-		unrollSide(1, m_current_pair->side_name[1], ren, sync_unrolling, mode);
+		unrollSide(0, m_current_pair->side_name[0], ren, sync_unrolling, mode,assumptions);
+		unrollSide(1, m_current_pair->side_name[1], ren, sync_unrolling, mode, assumptions);
 		m_temps.flush();
 		if (!sync_unrolling.empty() && mode == BASECASE_PRECONDITION) {
 			/* When we unroll using the sync unrolling, there might be some recursive
@@ -830,9 +838,9 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 			   block them with an assume false (because they should not be reached).
 			   This is common for complex step recursions.*/
 			
-			unrollSide(0, m_current_pair->side_name[0], ren, "", BLOCK_UNADDRESSED);
-			unrollSide(1, m_current_pair->side_name[1], ren, "", BLOCK_UNADDRESSED);
-			
+			unrollSide(0, m_current_pair->side_name[0], ren, "", BLOCK_UNADDRESSED, assumptions);
+			unrollSide(1, m_current_pair->side_name[1], ren, "", BLOCK_UNADDRESSED, assumptions);
+			createMainForBasecasePrecondition(m_current_pair->side_name, ren);
 			m_temps.flush();
 		}
 	}
@@ -970,6 +978,7 @@ bool RVSemChecker::createBaseCaseTestFile(const std::string& pair_name, std::str
 }
 
 
+
 string RVSemChecker::getUnrollFileName(string funcName, int side) {
 	stringstream ss_fileName;
 	ss_fileName << funcName << "_unroll_" << side;
@@ -1002,13 +1011,13 @@ void RVSemChecker::unrollSide(int side, const std::string& pair_name, RVRenameTr
 	textualUnroller->add_unrolling_functions(getRVname(pair_name, side), threshold);
 }
 
-void RVSemChecker::unrollSide(int side, const std::string& func_name, RVRenameTree* ren[2], const string sync_unrolling, FileGenerationMode mode)
+void RVSemChecker::unrollSide(int side, const std::string& func_name, RVRenameTree* ren[2], const string sync_unrolling, FileGenerationMode mode, const std::string assumptions[2][3])
 {
 	RVTextualUnroller::DeepestMode deepest_mode = RVTextualUnroller::modeToDeepestMode(mode);
 	RVTextualUnroller::ModelChecker model = RVTextualUnroller::modeToModel(mode);
 	// When we block unaddressed recursive calls (due to sync-unrolling), the deepest frame was created before 
 	// and declaring it again is bad.
-	RVTextualUnroller* textualUnroller = new RVTextualUnroller(ren[side]->parsetree, deepest_mode, model,mode != BLOCK_UNADDRESSED);
+	RVTextualUnroller* textualUnroller = new RVTextualUnroller(ren[side]->parsetree, deepest_mode, model,mode != BLOCK_UNADDRESSED,assumptions[side][BASECASE]);
 	if (sync_unrolling.empty()) // If there is no sync_unrolling, unroll everything zero times.
 		textualUnroller->add_unrolling_functions(getRVname(func_name, side), 0);
 	else
@@ -1021,6 +1030,7 @@ void RVSemChecker::blockSide(int side, const std::string& pair_name, RVRenameTre
 	RVTextualUnroller* textualUnroller = new RVTextualUnroller(ren[side]->parsetree, deepest_mode, RVTextualUnroller::PATH_CRAWLER);
 	textualUnroller->add_unrolling_functions(getRVname(pair_name, side), 0);
 }
+
 
 void RVSemChecker::addSyncUnrollAdjustments(RVRenameTree* ren[2], const std::string assumptions[2][3]) {
 	RVSyncUnroller* su_finder = new RVSyncUnroller(getRVname(m_current_pair->side_name[0], 0), getRVname(m_current_pair->side_name[1], 1), ren[0]->parsetree, ren[1]->parsetree);
@@ -1070,3 +1080,13 @@ bool RVSemChecker::checkBaseCaseEquivalence(const std::string& pair_name, int si
 	return side0 && side1;
 }
 
+void RVSemChecker::createMainForBasecasePrecondition(const string names[2], RVRenameTree* ren[2])
+{
+	for (int i = 0; i < 2; i++)
+	{
+		RVTextualUnroller* textualUnroller = new RVTextualUnroller(ren[i]->parsetree);
+		textualUnroller->create_main_for_basecase_precondition(getRVname(names[i], i), "rvs" + to_string(i) + "_main");
+	}
+	
+	
+}

@@ -56,7 +56,7 @@ private:
 
 	void unrollSide(int side, const std::string& pair_name, RVRenameTree * ren[2], int threshold, bool call_uf);
 
-	void unrollSide(int side, const std::string& func_name, RVRenameTree* ren[2], const string sync_unrolling, FileGenerationMode mode);
+	void unrollSide(int side, const std::string& func_name, RVRenameTree* ren[2], const string sync_unrolling, FileGenerationMode mode, const std::string assumptions[2][3]);
 
 	void blockSide(int side, const std::string& pair_name, RVRenameTree* ren[2], const FileGenerationMode mode);
 
@@ -69,6 +69,7 @@ private:
 	bool checkBaseCaseEquivalence( const std::string& pair_name, int side_thresholds[2] );
 	std::string createVerificationTask(const std::string side_paths[2], const string assumptions[2][3], const FileGenerationMode mode, const string sync_unroll);
 	RVCommands::ResCode checkMRCEquivalence(const std::set<int> idsOfUfs[2], const std::string side0_fpath, const std::string side1_fpath);
+	void createMainForBasecasePrecondition(const string names[2],RVRenameTree* ren[2]);
 	std::list<std::string>* getAllPathsPredicates(const std::string side_paths[2], const std::string assumptions[2][3], int side);
 	std::string getBaseCasePrecondition(const std::string side_paths[2], const std::string assumptions[2][3], int side,const string sync_unrolling);
 	std::string generateSyncUnrolling(const std::string side_paths[2],const std::string assumptions[2][3]);

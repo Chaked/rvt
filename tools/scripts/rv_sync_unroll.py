@@ -23,6 +23,9 @@ def get_call_site(line):
 
 
 def block_or_deepest(depth,max_depth):
+    return "block"
+    # The rest of the function is for when we differentiate between the deepest 
+    # calls and the others, but we don't do this no more.
     if depth < max_depth:
         return "block"
     if depth == max_depth:
