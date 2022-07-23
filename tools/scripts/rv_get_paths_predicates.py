@@ -93,6 +93,7 @@ def parse_predicates(file_name, tests_cases):
             path_predicate += convert_to_c('({p})'.format(p=html_decode(predicate['name'])))
         #print(tests_cases['predicate'])
         #print(path_predicate)
+        # We remove cases that their predicate refers to the flag because they refer to step cases
         if path_predicate and 'basecase_reached' not in path_predicate:
             predicates.append(path_predicate)
     with open(file_name + '.pc_res.json', mode='w') as results_file:

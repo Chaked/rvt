@@ -62,15 +62,45 @@ GET_ALL_PATHS -
 	which is an empty functions. Then, when we run PathCrawler (using the rv_get_paths_predicates.py script through rv_command)
 	we get a JSON with all the path predicates which we parse back to RVT.
 BASECASE_PRECONDITION - 
-	file suffix:	.bc_cond.pc.c
-	tool:			PathCrawler
-	example:		f.ts2.bc_cond.pc.c
-	The task receives a sync-unrolling like this (for p1.c and p2.c):
-	{'side0': {'1': 'block', '0': {'1': 'deepest', '0': 'deepest'}}, 'side1': {'1': 'deepest', '0': 'deepest', '2': 'deepest'}}
-	It unrolls the functions accordingly, replaces the 'deepest' recursive calls with a call to  <funcname>_deepest_assume_false()
-	which assumes false to block that paths that reaches those recursive calls. The 'block' recursive calls are replaced with 
-	<funcname>_deepest_empty() as we don't want them to prune the gap case. Same as before, PathCrawler return a JSON of predicates that
-	we parse into RVT.
+	This mode has 2 sub-modes:
+	Sync-Unroll is NULL:
+		file suffix:	.bc_cond.pc.c
+		tool:			PathCrawler
+		example:		f.ts2.bc_cond.pc.c
+		RVT replaces all the recursive calls with a call to  <funcname>_deepest_assume_false()
+		which assumes false to block that paths that reach those recursive calls. The returned
+		precondition represents the base cases of the top frame.
+		Same as before, PathCrawler return a JSON of predicates that we parse into RVT.
+	Sync-Unroll is not NULL:
+		file suffix:	.bc_cond.pc.c
+		tool:			PathCrawler
+		example:		f.ts17.bc_cond.pc.c
+		The task receives a sync-unrolling like this (for p1.c and p2.c):
+		{
+			'side0': {
+				'1': 'block', 
+				'0': {
+					'1': 'block',
+					'0': 'block'
+				}
+			}, 
+			'side1': {
+				'1': 'block', 
+				'0': 'block', 
+				'2': 'block'
+			}
+		}
+		It unrolls the functions accordingly, replaces the 'block' recursive calls with 
+		<funcname>_deepest_empty(). The recursive calls that are not addressed in the sync-unrolling 
+		are replaced with <funcname>_deepest_assume_false() to make sure they are not reached by
+		mistake. The basecase_reached flag is added and initialized to false. Then, in each iteration 
+		we add a condition that if the natural basecase of the frame is reached then the flag is toggled
+		to true. The original function is wrapped with a an auxiliary function that is refereed to as
+		the 'main' function in the article. This function has the signature of the original function,
+		calls it with the same params, and then assume the flag to prune paths that do not reach base
+		cases.
+		Same as before, PathCrawler return a JSON of predicates that
+		we parse into RVT.
 BASECASE_PROOF -
 	file suffix:	.bc_proof.klee.c
 	tool:			KLEE
