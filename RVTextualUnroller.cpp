@@ -148,8 +148,12 @@ FunctionDef* RVTextualUnroller::create_unrolling_iteration_dup(FunctionDef* def,
 	unroll_i->decl->name->name = ss.str();
 
 
-	if (unrolling_threshold > -1) adjustFunctionCalls(unroll_i, i, unrolling_threshold, funcName);
-
+	if (unrolling_threshold > -1) {
+		adjustFunctionCalls(unroll_i, i, unrolling_threshold, funcName);
+		return unroll_i;
+	}
+	// This is relevant only for the granular unrolling because we change the calls 
+	// in create_granular_unrolling()
 	clear_recursive_calls_changes(unroll_i, funcName);
 
 	return unroll_i;
@@ -210,7 +214,11 @@ void RVTextualUnroller::adjustFunctionCalls(FunctionDef* func_def, string func_n
 }
 
 bool RVTextualUnroller::process(Symbol* it) {
-
+	// This function is executed on each Symbol in the block that is sent to process_block.
+	// This implantation has 3 mode::
+	// 1. Clear replacements that change the calls to the original recursive call. (Line 232)
+	// 2. Regular unrolling that aims to find a single recursive call in the body. (Line 229)
+	// 3. Granular processing that changes each recursive call individually. (Line 223)
 	if (!clear_replacements && (it->name.compare(curFunc) == 0 || it->name.compare(curFuncUf) == 0)) {
 		if (granular_process) {
 			// We want to change only the #<location> recursive call.
