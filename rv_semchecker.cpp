@@ -101,6 +101,15 @@ private:
 	ofstream& m_rvLog;
 };
 
+/// <summary>
+/// 
+/// </summary>
+/// <param name="f0_id"></param>
+/// <param name="idsOfUfs"></param>
+/// <param name="side0_fpath"></param>
+/// <param name="side1_fpath"></param>
+/// <param name="apply_MRC_PART_EQ"> MRC = multiple-recursive-call (chaked's work)</param>
+/// <returns></returns>
 RVCommands::ResCode RVSemChecker::check_semantic_equivalence(int f0_id, const std::set<int> idsOfUfs[2], std::string side0_fpath, std::string side1_fpath, const bool apply_MRC_PART_EQ)
 {
 
@@ -301,7 +310,7 @@ bool RVSemChecker::proveStepCase(const std::string side_paths[2], const std::str
 
 	bool chkres = rv_commands.run_sem_check(semchk_dir,
 		file_path_for_semchk,
-		1, // We want to block all the calls that wasn't unrolled by the sync unroll.
+		1, // We want to block all the calls that were not unrolled by the sync unroll.
 		semchk_timeout,
 		m_bAbortIfUnknownCbmcErr,
 		m_c99, unitrv, mutual_term_check);
