@@ -53,10 +53,10 @@ private:
 	bool proveBaseCase(const std::string& pair_name, std::string side0_fpath, std::string side1_fpath );
 	bool createUnrollFile(const std::string& pair_name, std::string side_fpath, int unroll_threshold, int side);
 	bool createBaseCaseTestFile( const std::string& pair_name, std::string side_paths[2], int side_thresholds[2], int side );
-
+	
 	void unrollSide(int side, const std::string& pair_name, RVRenameTree * ren[2], int threshold, bool call_uf);
 
-	void unrollSide(int side, const std::string& func_name, RVRenameTree* ren[2], const string sync_unrolling, FileGenerationMode mode, const std::string assumptions[2][3]);
+	void unrollSide(int side, const std::string& func_name, RVRenameTree* ren[2], const string sync_unrolling, FileGenerationMode mode, const std::string assumptions[2][3]); 
 
 	void blockSide(int side, const std::string& pair_name, RVRenameTree* ren[2], const FileGenerationMode mode);
 

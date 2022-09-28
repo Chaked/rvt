@@ -1274,14 +1274,14 @@ public:
 		Console::WriteLine("Semantic equivalence check:");
 		Console::WriteLine("RVT Results: ");
 		Console::WriteLine("-*-*-*-*-*-*-*  In  -*-*-*-*-*-*-*-*-*-*-");
-		bool apply_MRC_PART_EQ = dag0.get_is_SCC_recursive(scc_index) && dag1.get_is_SCC_recursive(mapm[scc_index]) && dag0.get_SCC_line(scc_index).size() == 1 && dag1.get_SCC_line(mapm[scc_index]).size() == 1; // We invoke MRC_PART_EQ only if both SCCs are recusrive and there are no mutual recursions.
+		bool apply_unbalanced_proof = dag0.get_is_SCC_recursive(scc_index) && dag1.get_is_SCC_recursive(mapm[scc_index]) && dag0.get_SCC_line(scc_index).size() == 1 && dag1.get_SCC_line(mapm[scc_index]).size() == 1; // We invoke the unbalanced recursions proof only if both SCCs are recursive and there are no mutual recursions.
 		RVCommands::ResCode rvtResult = 
-		m_semchecker.disable_rvt_semantic_check? RVCommands::FAIL : semchecker.check_semantic_equivalence(f0, uf, side0_fpath, side1_fpath, apply_MRC_PART_EQ);  // The core of RVT proof.
+		m_semchecker.disable_rvt_semantic_check? RVCommands::FAIL : semchecker.check_semantic_equivalence(f0, uf, side0_fpath, side1_fpath, apply_unbalanced_proof);  // The core of RVT proof.
 		Console::WriteLine("-*-*-*-*-*-*-*  Out -*-*-*-*-*-*-*-*-*-*-");
 		if (rvtResult == RVCommands::SUCCESS)
 			return RVT_Equal;
 		
-		// This is the place to add new program equivalnce tools. In this case we have added REVE, and used a special notation for its equivalnce (LLREVE_Equal), But this can be generelized by using RVT_Equal and NONRVT_Equal.
+		// This is the place to add new program equivalence tools. In this case we have added REVE, and used a special notation for its equivalence (LLREVE_Equal), But this can be generalized by using RVT_Equal and NONRVT_Equal.
 		// The call for the new tool should be added to check_for_doomed() as well but is not necessary.
 		Console::Write("Reve Results: ");
 		bool llreveResult = m_semchecker.enable_reve_semantic_check ? checkLlreve(f0, is_equivalent0, is_equivalent1, side0_fpath, side1_fpath, syntactic_equivalent):false;

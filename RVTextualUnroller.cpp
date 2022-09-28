@@ -7,7 +7,7 @@ RVTextualUnroller::RVTextualUnroller(Project* _tree, DeepestMode _deepest_mode, 
 	granular_process = false;
 	clear_replacements = false;
 }
-
+ 
 
 RVTextualUnroller::~RVTextualUnroller() {
 
@@ -424,7 +424,8 @@ bool RVTextualUnroller::create_granular_unrolling(const std::string& func_name, 
 		changed_in_each_depth.push_back(0);
 
 	if (root.size() < 1) {
-		rv_errstrm << "invalid sync unrolling structure in " << func_name << " at depth " << depth << "\n";
+		rv_errstrm << "invalid sync unrolling instruction in " << func_name << " at depth " << depth << "\n";
+		// This proof should be aborted, not sure how... TODO
 		return false;
 	}
 	// We iterate through the current depth keys, which are the recursive call locations and the instructions to unroll them
@@ -448,7 +449,8 @@ bool RVTextualUnroller::create_granular_unrolling(const std::string& func_name, 
 			// Redirect the father i-th recursive call to call the new iteration  
 			adjustFunctionCalls(caller_def, caller_def->decl->name->name, unrolled_named, std::stoi(loc), depth);
 			// Unroll the new iteration
-			create_granular_unrolling(func_name, rec_call_location, depth, dup_def, original_def);
+			if (!create_granular_unrolling(func_name, rec_call_location, depth, dup_def, original_def))
+				return false;
 
 		}
 	}
@@ -463,7 +465,7 @@ void RVTextualUnroller::redirect_recursive_call(Block* block, const std::string&
 			for (unsigned int i = 0; i < b->size(); i++) {
 				redirect_recursive_call(b->at(i), original_name, call_location_to_replace, redirect_to, loc);
 			}
-		}
+		} 
 		else if (statement->type == ST_ExpressionStemnt) {
 			ExpressionStemnt* exprStemnt = (ExpressionStemnt*)statement;
 			Expression* expr = exprStemnt->expression;
@@ -557,7 +559,9 @@ void RVSyncUnroller::addNonDetRecording(FunctionDef* func_defs[2])
 			then_block += recording_array_name + "[" + recorded_size_name + "++] = " + arg_name + ";\n";
 
 		}
-		then_block += "\n\treturn 0;\n}";
+		string side_str = std::to_string(side);
+		then_block += "\n\tif(rv" + side_str + "_depth > 0) rv" + side_str + "_reached_rec_call = 1;\n";
+		then_block += "\treturn 0;\n}";
 		Symbol* then = new Symbol();
 		then->name = then_block;
 		Statement* if_non_det = new IfStemnt(non_det_cond, new ExpressionStemnt(new Variable(then, func_def->location), func_def->location), func_def->location);

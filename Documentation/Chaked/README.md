@@ -121,7 +121,7 @@ SYNC_UNROLLING -
 	This task tries to find a sync-unrolling. It adds the depth and loc parameters to the functions to track the current depth
 	and what was the recursive call location of the current iteration (i.e., the recursive calls are enumerated by their appearance
 	in the function from 0 to the last appearance). It also adds the recording array and the recording index and record the input
-	non-deterministically and abort when doing so. This method is described in Chaked's thesis under section 3.3.
+	non-deterministically and then returns when doing so. This method is described in Chaked's thesis under section 3.3.
 	We use rv_sync_unroll.py to increase the unrolling (by using the CBMC -unwinding flag) of the functions up to a certain limit.
 	If an unrolling is found, we use the file with the stack trace of the counterexample that found it 
 	(<funcname>.<unwinding_factor>.cbmc_res.txt as can be seen in f.ts14.su.rv.c.4.cbmc_res.txt) to generate the sync-unrolling.

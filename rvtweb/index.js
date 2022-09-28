@@ -47,7 +47,7 @@ io.on('connection', function(socket){
 
    socket.on('init_samples', function(sample_name){
    		var sample_dirs = getDirectories(SAMPLE_FOLDER);
-   		var sample = readSample('Basecase not in sync')
+	   var sample = readSample('Fibonacci')
    		sample.additional_samples = sample_dirs;
    		socket.emit('init_samples_response', sample);
    });

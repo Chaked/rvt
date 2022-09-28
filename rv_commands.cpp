@@ -609,8 +609,6 @@ std::string RVCommands::run_sync_unrolling_generation(const std::string& file_pa
 	Json::StreamWriterBuilder builder;
 	return Json::writeString(builder, sync_unrolling);
 
-	//TODO - this is a stub, change with real call to CBMC and parse the data. 
-	//return "{\"side0\":{\"0\":{\"0\":\"deepest\",\"1\":\"deepest\"},\"1\":\"deepest\"},\"side1\":{\"0\":\"deepest\",\"1\":\"deepest\",\"2\":\"deepest\"}}";
 }
 
 bool RVCommands::run_klee_for_bc_proof(const std::string& file_path)

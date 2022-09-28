@@ -1,11 +1,9 @@
-//Classic Fibonacci
-
-int f(int n) {
-    if (n < 1) return 0;
-    if (n == 1) return 1;
-    return f(n - 1) + f(n - 2);
+int sum(int n) {
+    if (n <= 1) return n;
+    return n + sum(n - 1);
 }
+
 int main() {
     int n;
-    return f(n);
+    return sum(n);
 }
