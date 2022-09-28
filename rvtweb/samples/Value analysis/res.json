@@ -1,0 +1,4 @@
+{
+  "Equivalent": true,
+  "Can RVT prove this": false //Because value analysis doesn't work anymore 
+}

@@ -1,0 +1,17 @@
+RVT's regression testing file is the python script: <rvt folder>/Testing/RVT_regression_testing.py
+To run it execute:
+python <rvt folder>/Testing/RVT_regression_testing.py
+
+As long as you run it in the Docker container, the script knows where to find the RVT executable.
+If you are running it somewhere else, remember to adjust the link to the script (its the constant RVT_DIR in the script).
+
+The script work with python 2, if you use python 3 follow the instruction inside the file.
+
+The script iterate through the samples under rvtweb/samples and test their equivalence. 
+To add a new test, create a new sample folder, add p1.txt and p2.txt with the programs' code,
+add the required parameters to prms.txt and create a JSON named res.json to indicate if they are
+equivalent and whether RVT can or can not prove this as of today:
+{
+  "Equivalent": true,
+  "Can RVT prove this": true
+}

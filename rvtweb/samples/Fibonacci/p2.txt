@@ -1,4 +1,3 @@
-// RVT succeeds in proving this equivalence with the CS_PART_EQ rule
 
 int f(int n){
    if (n <= 0) return 0;

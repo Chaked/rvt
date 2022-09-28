@@ -3425,10 +3425,11 @@ bool RVMainGen::gen_sync_unroll_assert(int nItems, Decl** items[2], std::string&
 			size_name[side] = RECORD_SIZE_PREFIX(side) + arg_name;
 		}
 		assertion += "set_equal(" + arr_name[0] + ", " + size_name[0] + ", " + arr_name[1] + ", " + size_name[1] + ")";
-		assumption += size_name[0] + " > 1 && " + size_name[1] + " > 1 ";
+		assumption += size_name[0] + " > 0 && " + size_name[1] + " > 0 ";
 
 	}
 	assertion = "!(" + assertion + ")";
+	assumption += "&& rv0_reached_rec_call == 1 && rv1_reached_rec_call == 1"; 
 	temps.gen_assert_su(assertion, assumption, ACT_BY);
 	return false;
 }

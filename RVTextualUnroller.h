@@ -11,7 +11,7 @@
 
 class RVTextualUnroller :
 	public RVWalk
-{
+{ 
 public:
 	enum ModelChecker { CBMC, PATH_CRAWLER, KLEE };
 	enum DeepestMode { ASSUME_FALSE, CALL_UF, EMPTY_UNROLL, UNDEFINED};

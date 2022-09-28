@@ -101,16 +101,7 @@ private:
 	ofstream& m_rvLog;
 };
 
-/// <summary>
-/// 
-/// </summary>
-/// <param name="f0_id"></param>
-/// <param name="idsOfUfs"></param>
-/// <param name="side0_fpath"></param>
-/// <param name="side1_fpath"></param>
-/// <param name="apply_MRC_PART_EQ"> MRC = multiple-recursive-call (chaked's work)</param>
-/// <returns></returns>
-RVCommands::ResCode RVSemChecker::check_semantic_equivalence(int f0_id, const std::set<int> idsOfUfs[2], std::string side0_fpath, std::string side1_fpath, const bool apply_MRC_PART_EQ)
+RVCommands::ResCode RVSemChecker::check_semantic_equivalence(int f0_id, const std::set<int> idsOfUfs[2], std::string side0_fpath, std::string side1_fpath, const bool apply_unbalanced_proof)
 {
 
 	RVFuncPair* pfp = rv_ufs.getFuncPairById(f0_id, 0, true);
@@ -173,11 +164,12 @@ RVCommands::ResCode RVSemChecker::check_semantic_equivalence(int f0_id, const st
 		return RVCommands::SUCCESS;
 	// If the normal proof failed, we will try the complex step proof. We try this after
 	// the normal proof because it requires a lot of computing efforts.
-	else if (apply_MRC_PART_EQ) {
+	else if (apply_unbalanced_proof) {
 		decision_params.pIdsOfUfs_0 = idsOfUfs;
 		decision_params.pIdsOfUfs_1 = idsOfUfs + 1;
-		if (DBG)  rv_errstrm << "Trying to apply MRC-PART-EQ\n";
+		if (DBG)  rv_errstrm << "Trying to apply FULL-PART-EQ for unbalanced recursions with multiple recursive calls\n";
 		m_current_pair = pfp;
+		// MRC stands for Multiple Recursive Calls
 		RVCommands::ResCode res = checkMRCEquivalence(idsOfUfs, side0_fpath, side1_fpath);
 		if (res == RVCommands::ResCode::SUCCESS)
 			return res;
@@ -187,16 +179,20 @@ RVCommands::ResCode RVSemChecker::check_semantic_equivalence(int f0_id, const st
 	return RVCommands::FAIL;
 }
 
-// The implementation of CS-PART-EQ
+// The implementation of FULL-PART-EQ in Chaked's paper (Alg. 4)
+// MRC stands for Multiple Recursive Calls. 
 RVCommands::ResCode RVSemChecker::checkMRCEquivalence(const std::set<int> idsOfUfs[2], const std::string side0_fpath, const std::string side1_fpath)
 {
 	string side_paths[2] = { side0_fpath, side1_fpath };
-	string assumptions[2][3] = { {"1","1","1" },{"1","1","1" } }; // This object will maintain the assumptions that are held on each side, divided to base case, gap case and step case assumptions. Assumptions are set to TRUE by default.
+	string assumptions[2][3] = { {"1","1","1" },{"1","1","1" } }; // This array will maintain the assumptions that are held on each side, divided to base case, gap case and step case assumptions. The gap case are in fact the base case of the unrolled program. Assumptions are set to TRUE by default.
 	list<string>* paths_predicates[2];
-	paths_predicates[0] = getAllPathsPredicates(side_paths, assumptions, 0);// Nothing should be assumed here
-	paths_predicates[1] = getAllPathsPredicates(side_paths, assumptions, 1);// Nothing should be assumed here
-	assumptions[0][BASECASE] = getBaseCasePrecondition(side_paths, assumptions, 0, "");// Nothing should be assumed here
-	assumptions[1][BASECASE] = getBaseCasePrecondition(side_paths, assumptions, 1, "");// Nothing should be assumed here
+	// In this functions, whenever we send a program to a tool we will comment what is assumed for clarity.
+	paths_predicates[0] = getAllPathsPredicates(side_paths, assumptions, 0); // Nothing should be assumed here
+	paths_predicates[1] = getAllPathsPredicates(side_paths, assumptions, 1); // Nothing should be assumed here
+	// If one of the paths list is empty it means PathCrawler had a problem and we abort
+	if (!paths_predicates[0] || !paths_predicates[1] || paths_predicates[0]->empty() || paths_predicates[1]->empty()) return RVCommands::ResCode::FAIL;
+	assumptions[0][BASECASE] = getBaseCasePrecondition(side_paths, assumptions, 0, ""); // Nothing should be assumed here 
+	assumptions[1][BASECASE] = getBaseCasePrecondition(side_paths, assumptions, 1, ""); // Nothing should be assumed here
 	// There are some pairs that are inside the sync unrolling base case domain and will yield a flat sync unrolling. We want to check this use case only once and hence the flag below. 
 	bool flat_unrolling_checked = false;
 	for (const string& pp0 : *paths_predicates[0]) {
@@ -209,15 +205,21 @@ RVCommands::ResCode RVSemChecker::checkMRCEquivalence(const std::set<int> idsOfU
 				rv_errstrm << "paths unfeasible - SKIPPING\n";
 				continue;
 			}
-			string sync_unrolling = generateSyncUnrolling(side_paths, assumptions);// !BASECASE && STEPCASE 
+			/* Generating a sync unrolling is currently a heavy task that should be avoided
+			if there is no need. Therefor, we check if the provided STEPCASE assumptions
+			conjoined with the negation of the BASECASE assumptions are satisfiable. In cases
+			where the STEPCASE assumptions are contained in the BASECASE assumptions, the
+			sync unrolling generation attempt is a waste of time. */
+			if (!checkAssumptions(side_paths, assumptions, CHECK_SU_ASSUMPTIONS))
+				continue;
 
-			// If we could not find a sync unrolling, that means RVT compares the basecases
-			// on each side. As this can happen a lot, and we don't want to waste time on
-			// proving something we already did, the if below guarantees we only do this 
-			// once.
+			string sync_unrolling = generateSyncUnrolling(side_paths, assumptions);// !BASECASE && STEPCASE 
+			
+			// If we could not find a sync unrolling, there is no point in continuing the proof.
 			if (sync_unrolling.empty())
-				if (flat_unrolling_checked) continue;
-				else flat_unrolling_checked = true;
+				return  RVCommands::ResCode::FAIL;
+				//if (flat_unrolling_checked) continue;
+				//else flat_unrolling_checked = true;
 
 			assumptions[0][GAPCASE] = getBaseCasePrecondition(side_paths, assumptions, 0, sync_unrolling);// assumes BASECASE || STEPCASE 
 			assumptions[1][GAPCASE] = getBaseCasePrecondition(side_paths, assumptions, 1, sync_unrolling);// assumes BASECASE || STEPCASE 
@@ -274,13 +276,6 @@ std::string RVSemChecker::getBaseCasePrecondition(const std::string side_paths[2
 
 std::string RVSemChecker::generateSyncUnrolling(const std::string side_paths[2], const std::string assumptions[2][3])
 {
-	/* Generating a sync unrolling is currently a heavy task that should be avoided
-	if there is no need. Therefor, we check if the provided STEPCASE assumptions 
-	conjoined with the negation of the BASECASE assumptions are satisfiable. In cases
-	where the STEPCASE assumptions are contained in the BASECASE assumptions, the 
-	sync unrolling generation attempt is a waste of time. */
-	if (!checkAssumptions(side_paths, assumptions, CHECK_SU_ASSUMPTIONS))
-		return "";
 	string file_path = createVerificationTask(side_paths, assumptions, SYNC_UNROLLING, "");
 	if (file_path.empty())
 		return "";
@@ -310,7 +305,7 @@ bool RVSemChecker::proveStepCase(const std::string side_paths[2], const std::str
 
 	bool chkres = rv_commands.run_sem_check(semchk_dir,
 		file_path_for_semchk,
-		1, // We want to block all the calls that were not unrolled by the sync unroll.
+		1, // We want to block all the calls that wasn't unrolled by the sync unroll.
 		semchk_timeout,
 		m_bAbortIfUnknownCbmcErr,
 		m_c99, unitrv, mutual_term_check);
@@ -802,7 +797,9 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 
 	if (mode == SYNC_UNROLLING) {
 		m_temps.include_rv_declarations();
-		m_temps.print("#include \"rv_sets.c\" // This is used for the sync unroll assertion in main()");
+		m_temps.print("#include \"rv_sets.c\" // This is used for the sync unroll assertion in main()\n");
+		m_temps.print("int rv0_reached_rec_call = 0;\n");
+		m_temps.print("int rv1_reached_rec_call = 0;\n");
 	}
 	if (mode == BASECASE_PROOF) {
 		// Add KLEE includes
@@ -1089,7 +1086,7 @@ bool RVSemChecker::checkBaseCaseEquivalence(const std::string& pair_name, int si
 	return side0 && side1;
 }
 
-void RVSemChecker::createMainForBasecasePrecondition(const string names[2], RVRenameTree* ren[2])
+void RVSemChecker::createMainForBasecasePrecondition(const string names[2], RVRenameTree* ren[2]) 
 {
 	for (int i = 0; i < 2; i++)
 	{
