@@ -499,7 +499,7 @@ RVCommands::ResCode RVCommands::get_result_code(bool is_unitrv, bool is_mutual_c
 
 }
 
-std::list<std::string>* RVCommands::run_path_predicates_generation(const std::string file_path, const std::string func_name) {
+std::list<std::string>* RVCommands::run_path_predicates_generation(const std::string file_path, const std::string func_name, bool arithmetic_abstracted) {
 	// The assumption are taken from the PathCrawler site, after parsing them into cpp format ("<>" to "!=" and "=" to "==")
 	// The outline functions have to be removed for this to work. PathCrawler had some problem when using rv_mod outline in the condition
 
@@ -507,7 +507,7 @@ std::list<std::string>* RVCommands::run_path_predicates_generation(const std::st
 	std::ostringstream com_strm;
 	int ret = -1;
 	std::string command("rv_get_paths_predicates.py");
-	ret = runScript(command, file_path, func_name, NO_ARG, NO_ARG, NO_ARG, NO_ARG, true);
+	ret = runScript(command, file_path, func_name, arithmetic_abstracted? "True":"False", NO_ARG, NO_ARG, NO_ARG, true);
 	if (ret != 0)
 		fatal_error("Failed to generate paths predicates", false);
 
@@ -529,7 +529,7 @@ std::list<std::string>* RVCommands::run_path_predicates_generation(const std::st
 	return pps;
 }
 
-std::string RVCommands::run_basecase_precondition_generation(const std::string file_path, const std::string func_name) {
+std::string RVCommands::run_basecase_precondition_generation(const std::string file_path, const std::string func_name, bool arithmetic_abstracted) {
 	// The assumption are taken from the PathCrawler site, after convert them into the cpp format ("<>" to "!=" and "=" to "==")
 	// The outline functions have to be removed for this to work. PathCrawler had some problem when using rv_mod outline in the condition
 
@@ -537,7 +537,7 @@ std::string RVCommands::run_basecase_precondition_generation(const std::string f
 	std::ostringstream com_strm;
 	int ret = -1;
 	std::string command("rv_get_paths_predicates.py");
-	ret = runScript(command, file_path, func_name, NO_ARG, NO_ARG, NO_ARG, NO_ARG, true);
+	ret = runScript(command, file_path, func_name, arithmetic_abstracted ? "True" : "False", NO_ARG, NO_ARG, NO_ARG, true);
 	if (ret != 0)
 		fatal_error("Failed to generate paths predicates", false);
 

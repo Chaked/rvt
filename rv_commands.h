@@ -77,8 +77,8 @@ class RVCommands
 	std::string combineFilePath(const std::string &dir,
 			                    const std::string &filename,
 			                    const char *ext = NULL) const;
-	std::list<std::string>* run_path_predicates_generation(const std::string file_path, const std::string func_name);
-	std::string run_basecase_precondition_generation(const std::string file_path, const std::string func_name);
+	std::list<std::string>* run_path_predicates_generation(const std::string file_path, const std::string func_name, bool arithmetic_abstracted);
+	std::string run_basecase_precondition_generation(const std::string file_path, const std::string func_name, bool arithmetic_abstracted);
 	std::string run_sync_unrolling_generation(const std::string& file_path);
 };
 

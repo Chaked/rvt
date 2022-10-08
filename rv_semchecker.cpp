@@ -193,8 +193,7 @@ RVCommands::ResCode RVSemChecker::checkMRCEquivalence(const std::set<int> idsOfU
 	if (!paths_predicates[0] || !paths_predicates[1] || paths_predicates[0]->empty() || paths_predicates[1]->empty()) return RVCommands::ResCode::FAIL;
 	assumptions[0][BASECASE] = getBaseCasePrecondition(side_paths, assumptions, 0, ""); // Nothing should be assumed here 
 	assumptions[1][BASECASE] = getBaseCasePrecondition(side_paths, assumptions, 1, ""); // Nothing should be assumed here
-	// There are some pairs that are inside the sync unrolling base case domain and will yield a flat sync unrolling. We want to check this use case only once and hence the flag below. 
-	bool flat_unrolling_checked = false;
+
 	for (const string& pp0 : *paths_predicates[0]) {
 		for (const string& pp1 : *paths_predicates[1]) {
 			assumptions[0][STEPCASE] = pp0;
@@ -215,11 +214,9 @@ RVCommands::ResCode RVSemChecker::checkMRCEquivalence(const std::set<int> idsOfU
 
 			string sync_unrolling = generateSyncUnrolling(side_paths, assumptions);// !BASECASE && STEPCASE 
 			
-			// If we could not find a sync unrolling, there is no point in continuing the proof.
-			if (sync_unrolling.empty())
+			// If we could not find a sync unrolling, there is no point in continuing this proof.
+			if (sync_unrolling.empty() || sync_unrolling.compare("{'side0': {}, 'side1': {}}") == 0)
 				return  RVCommands::ResCode::FAIL;
-				//if (flat_unrolling_checked) continue;
-				//else flat_unrolling_checked = true;
 
 			assumptions[0][GAPCASE] = getBaseCasePrecondition(side_paths, assumptions, 0, sync_unrolling);// assumes BASECASE || STEPCASE 
 			assumptions[1][GAPCASE] = getBaseCasePrecondition(side_paths, assumptions, 1, sync_unrolling);// assumes BASECASE || STEPCASE 
@@ -239,7 +236,7 @@ std::list<std::string>* RVSemChecker::getAllPathsPredicates(const std::string si
 	string file_path = createVerificationTask(side_paths, assumptions, GET_ALL_PATHS, "");
 	if (file_path.empty())
 		return NULL;
-	return rv_commands.run_path_predicates_generation(file_path, getRVname(m_current_pair->side_name[side], side));
+	return rv_commands.run_path_predicates_generation(file_path, getRVname(m_current_pair->side_name[side], side), RVGlob::flags(RVGlob::GLBL_OUTLINE));
 
 }
 
@@ -271,7 +268,7 @@ std::string RVSemChecker::getBaseCasePrecondition(const std::string side_paths[2
 	string file_path = createVerificationTask(side_paths, assumptions, BASECASE_PRECONDITION, sync_unrolling);
 	if (file_path.empty())
 		return "";
-	return rv_commands.run_basecase_precondition_generation(file_path, getRVname(m_current_pair->side_name[side], side));
+	return rv_commands.run_basecase_precondition_generation(file_path, getRVname(m_current_pair->side_name[side], side), RVGlob::flags(RVGlob::GLBL_OUTLINE));
 }
 
 std::string RVSemChecker::generateSyncUnrolling(const std::string side_paths[2], const std::string assumptions[2][3])
@@ -288,7 +285,7 @@ bool RVSemChecker::proveExtendedBaseCase(const std::string side_paths[2], const 
 	//Follow algorithm 5 in the CS_PART_EQ article
 	string file_path = createVerificationTask(side_paths, assumptions, BASECASE_PROOF, sync_unrolling);
 	if (file_path.empty())
-		return "";
+		return false;
 	return rv_commands.run_klee_for_bc_proof(file_path);
 }
 
@@ -824,8 +821,8 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 	RVFuncPair* semchk_pair = maingen.get_main_pair();
 
 	RVRenameTree* ren[2] = { NULL, NULL };
-	ren[0] = prepare_side(0, side_paths[0], semchk_pair, false, false, NULL);
-	ren[1] = prepare_side(1, side_paths[1], semchk_pair, false, false, NULL);
+	ren[0] = prepare_side(0, side_paths[0], semchk_pair, false, mode == STEPCASE_PROOF, NULL);
+	ren[1] = prepare_side(1, side_paths[1], semchk_pair, false, mode == STEPCASE_PROOF, NULL);
 	if (NULL == ren[0] || NULL == ren[1]) {
 		rv_errstrm << "Failed when preparing sides\n";
 		keep_all_code = false;
@@ -870,7 +867,7 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 		RVFramaSum sum1(rv_parser.side_parsetree[1], &m_temps, &rv_commands);
 		sum1.start(frama);
 		ufgen = unique_ptr<RVUFGen>(new RVUFGen(m_temps, sum0, sum1, false));
-
+		
 		ufgen->set_unitrv(unitrv);
 		ufgen->set_rens(rv_parser.side_parsetree, ren);
 		ufgen->set_ubs_depth(ubs_depth_k);

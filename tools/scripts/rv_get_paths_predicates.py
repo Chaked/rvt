@@ -101,10 +101,32 @@ def parse_predicates(file_name, tests_cases):
     print("PathCrawler generated those predicates:\n"+json.dumps(predicates)+"\n")
 
 
+def concretize_operations(file_name):
+    print('concretizing')
+    file = open(file_name, 'r')
+    list_of_lines = file.readlines()
+    for line_num, line in enumerate(list_of_lines):
+        if '/*** end of global declarations. ***/' in line:
+            break
+        elif re.search('(\s*)rvs[0,1]_rv_mult',line):
+            list_of_lines[line_num] = line.replace(';','{  return x*y;  }')
+        elif re.search('(\s*)rvs[0,1]_rv_div',line):
+             list_of_lines[line_num] = line.replace(';','{  return x/y;  }')
+        elif re.search('(\s*)rvs[0,1]_rv_mod',line):
+             list_of_lines[line_num] = line.replace(';','{  return x%y;  }')
+        
+
+    file = open(file_name, 'w')
+    file.writelines(list_of_lines)
+    file.close()
+
 def main():
     file_name = sys.argv[1]
     func_name = sys.argv[2]
-    print('\nVerfiying {func} in {file} with PathCrawler'.format(func=func_name,file=file_name))
+    concretize = sys.argv[3] == 'True'
+    print('\nVerifying {func} in {file} with PathCrawler'.format(func=func_name,file=file_name))
+    if concretize:
+        concretize_operations(file_name)
     zip_file_name = compress_file(file_name)
     tests_cases = exec_path_crawler(zip_file_name, file_name, func_name)
     parse_predicates(file_name, tests_cases)
