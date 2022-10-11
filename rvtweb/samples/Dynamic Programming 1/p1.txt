@@ -1,4 +1,5 @@
-// this is equivalent
+/* This is equivalent.
+It can't be proved because n=1 is one of the generated base cases (after f(n-1,m) is automatically unrolled), and when symbolic execution is called to prove basecase equivalence with this constraint - it timeouts.*/
 
 int f(int n,int m){
    if (n < 0 || m < 0) return 0;
