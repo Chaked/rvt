@@ -632,6 +632,11 @@ bool RVSyncUnroller::process(Expression* expr) {
 		}
 		go(func_call_expr->args);
 	}
+	ExprVector* sub_exprs = expr->getSubExpressions();
+	for (const auto& sub_expr : *sub_exprs) {
+		process(sub_expr);
+	}
+
 	
 	return true;
 }
