@@ -215,7 +215,7 @@ RVCommands::ResCode RVSemChecker::checkMRCEquivalence(const std::set<int> idsOfU
 			string sync_unrolling = generateSyncUnrolling(side_paths, assumptions);// !BASECASE && STEPCASE 
 			
 			// If we could not find a sync unrolling, there is no point in continuing this proof.
-			if (sync_unrolling.empty() || sync_unrolling.compare("{'side0': {}, 'side1': {}}") == 0)
+			if (sync_unrolling.empty() || sync_unrolling.compare("{\n\t\"side0\" : {},\n\t\"side1\" : {}\n}") == 0)
 				return  RVCommands::ResCode::FAIL;
 
 			assumptions[0][GAPCASE] = getBaseCasePrecondition(side_paths, assumptions, 0, sync_unrolling);// assumes BASECASE || STEPCASE 
