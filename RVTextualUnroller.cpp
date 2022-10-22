@@ -630,12 +630,13 @@ bool RVSyncUnroller::process(Expression* expr) {
 			func_call_expr->addArg(new Variable(loc, expr->location));
 
 		}
+		go(func_call_expr->args);
 	}
 	
-	ExprVector* sub_exprs = expr->getSubExpressions();
+	/*ExprVector* sub_exprs = expr->getSubExpressions();
 	for (const auto& sub_expr : *sub_exprs) {
 		process(sub_expr);
-	}
+	}*/
 	
 	return true;
 }

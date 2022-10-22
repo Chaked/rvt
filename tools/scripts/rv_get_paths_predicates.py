@@ -102,7 +102,7 @@ def parse_predicates(file_name, tests_cases):
 
 
 def concretize_operations(file_name):
-    print('concretizing')
+    #print('concretizing')
     file = open(file_name, 'r')
     list_of_lines = file.readlines()
     for line_num, line in enumerate(list_of_lines):
