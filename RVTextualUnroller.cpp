@@ -630,8 +630,10 @@ bool RVSyncUnroller::process(Expression* expr) {
 			func_call_expr->addArg(new Variable(loc, expr->location));
 
 		}
+		// This line bellow handles all the function calls that are arguments of this call.
 		go(func_call_expr->args);
 	}
+	// This handle expressions that have sub-expressions such as exp1+exp2
 	ExprVector* sub_exprs = expr->getSubExpressions();
 	for (const auto& sub_expr : *sub_exprs) {
 		process(sub_expr);

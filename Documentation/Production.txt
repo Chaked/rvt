@@ -1,0 +1,11 @@
+The executable used by the site is 'rvt/Production/rvt'.
+
+When you are satisfied with your current version, access the 'rvt/build' folder in
+the remote server (or container if you use Chaked's setup), and copy the file to your LOCAL Production
+folder (this way it will be saved in GIT and you will have the latest executable if the server restart, which
+happens a lot).
+
+Chaked's Setup (It reaches RVT's container):
+Server IP: 132.68.161.243
+Username and Password: root 
+Port for SSH: 3051
