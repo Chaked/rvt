@@ -101,7 +101,7 @@ private:
 	ofstream& m_rvLog;
 };
 
-RVCommands::ResCode RVSemChecker::check_semantic_equivalence(int f0_id, const std::set<int> idsOfUfs[2], std::string side0_fpath, std::string side1_fpath, const bool apply_unbalanced_proof)
+RVCommands::ResCode RVSemChecker::check_semantic_equivalence(int f0_id, const std::set<int> idsOfUfs[2], std::string side0_fpath, std::string side1_fpath, const bool apply_unbalanced_proof, const bool use_klee)
 {
 
 	RVFuncPair* pfp = rv_ufs.getFuncPairById(f0_id, 0, true);
@@ -112,10 +112,11 @@ RVCommands::ResCode RVSemChecker::check_semantic_equivalence(int f0_id, const st
 	RVSemCheckResultReporter errcode(pfp, semchk_dir, fname, semchk_timeout, *m_pLog);
 	if (is_checking_partial_equiv() && pfp->is_equal_semantics())
 		return errcode = RVCommands::SUCCESS;
-
+	
 	decision_params.pIdsOfUfs_0 = idsOfUfs;
 	decision_params.pIdsOfUfs_1 = idsOfUfs + 1;
 
+	/***Beginning of Maor's separate-basecase proof***/
 	bool baseCaseChkres = false;
 	if (seperate_basecase_proof || unrollingIsUsed(pfp->side_name[0])) {
 		baseCaseChkres = proveBaseCase(pfp->side_name[0], side0_fpath, side1_fpath);
@@ -127,50 +128,62 @@ RVCommands::ResCode RVSemChecker::check_semantic_equivalence(int f0_id, const st
 	else {
 		baseCaseChkres = true;
 	}
+	/***End of Maor's separate-basecase proof***/
 
-
-	bool outputGenerated = generate_output(fname, pfp->side_name[0], side0_fpath, side1_fpath);
-
-	decision_params.pIdsOfUfs_0 = NULL;
-	decision_params.pIdsOfUfs_1 = NULL;
-
-	if (!outputGenerated) {
-		//pfp->passed_semantic_check( false );
-		return errcode = RVCommands::IO_ERROR;
+	if (use_klee) {
+		string side_paths[2] = { side0_fpath, side1_fpath };
+		string assumptions[2][3] = { {"1","1","1" },{"1","1","1" } };
+		// The proveStepCase is in fact the normal proof of RVT. In fact, the 'else' part can  theoretically be replaced with the same line below: 
+		// proveStepCase(side_paths, assumptions, "", use_klee)
+		// But this should be verified thoroughly.
+		if (proveStepCase(side_paths, assumptions, "", use_klee))
+			return RVCommands::SUCCESS;
 	}
+	else {
 
-	if (DBG) rv_errstrm << "Semantic Check side0(" << pfp->side_name[0] << ")\tside1(" << pfp->side_name[1] << ") \n";
+		bool outputGenerated = generate_output(fname, pfp->side_name[0], side0_fpath, side1_fpath);
+
+		decision_params.pIdsOfUfs_0 = NULL;
+		decision_params.pIdsOfUfs_1 = NULL;
+
+		if (!outputGenerated) {
+			//pfp->passed_semantic_check( false );
+			return errcode = RVCommands::IO_ERROR;
+		}
+
+		if (DBG) rv_errstrm << "Semantic Check side0(" << pfp->side_name[0] << ")\tside1(" << pfp->side_name[1] << ") \n";
 
 
-	bool chkres = rv_commands.run_sem_check(semchk_dir,
-		fname,
-		K > 0 ? K : -1,
-		semchk_timeout,
-		m_bAbortIfUnknownCbmcErr,
-		m_c99, unitrv, mutual_term_check);
+		bool chkres = rv_commands.run_sem_check(semchk_dir,
+			fname,
+			K > 0 ? K : -1,
+			semchk_timeout,
+			m_bAbortIfUnknownCbmcErr,
+			m_c99, unitrv, mutual_term_check);
 
-	//pfp->passed_semantic_check( chkres );
+		//pfp->passed_semantic_check( chkres );
 
-	errcode = rv_commands.get_result();
-	if (DBG) {
-		string resstr("was verified to be ");
-		if (chkres)
-			resstr.append(mutual_term_check ? "mutually terminating" : "semantically equal");
-		else
-			resstr.assign("failed the semantic check");
-		rv_errstrm << DBG_INFO << "Function pair \"" << pfp->name << "\" " << resstr << ".\n";
+		errcode = rv_commands.get_result();
+		if (DBG) {
+			string resstr("was verified to be ");
+			if (chkres)
+				resstr.append(mutual_term_check ? "mutually terminating" : "semantically equal");
+			else
+				resstr.assign("failed the semantic check");
+			rv_errstrm << DBG_INFO << "Function pair \"" << pfp->name << "\" " << resstr << ".\n";
+		}
+		if (chkres && baseCaseChkres)
+			return RVCommands::SUCCESS;
 	}
-	if (chkres && baseCaseChkres)
-		return RVCommands::SUCCESS;
 	// If the normal proof failed, we will try the complex step proof. We try this after
 	// the normal proof because it requires a lot of computing efforts.
-	else if (apply_unbalanced_proof) {
+	if (apply_unbalanced_proof) {
 		decision_params.pIdsOfUfs_0 = idsOfUfs;
 		decision_params.pIdsOfUfs_1 = idsOfUfs + 1;
 		if (DBG)  rv_errstrm << "Trying to apply FULL-PART-EQ for unbalanced recursions with multiple recursive calls\n";
 		m_current_pair = pfp;
 		// MRC stands for Multiple Recursive Calls
-		RVCommands::ResCode res = checkMRCEquivalence(idsOfUfs, side0_fpath, side1_fpath);
+		RVCommands::ResCode res = checkMRCEquivalence(idsOfUfs, side0_fpath, side1_fpath,use_klee);
 		if (res == RVCommands::ResCode::SUCCESS)
 			return res;
 		// If (MRC-PART-EQ) failed, continue normally.
@@ -181,7 +194,7 @@ RVCommands::ResCode RVSemChecker::check_semantic_equivalence(int f0_id, const st
 
 // The implementation of FULL-PART-EQ in Chaked's paper (Alg. 4)
 // MRC stands for Multiple Recursive Calls. 
-RVCommands::ResCode RVSemChecker::checkMRCEquivalence(const std::set<int> idsOfUfs[2], const std::string side0_fpath, const std::string side1_fpath)
+RVCommands::ResCode RVSemChecker::checkMRCEquivalence(const std::set<int> idsOfUfs[2], const std::string side0_fpath, const std::string side1_fpath,const bool use_klee)
 {
 	string side_paths[2] = { side0_fpath, side1_fpath };
 	string assumptions[2][3] = { {"1","1","1" },{"1","1","1" } }; // This array will maintain the assumptions that are held on each side, divided to base case, gap case and step case assumptions. The gap case are in fact the base case of the unrolled program. Assumptions are set to TRUE by default.
@@ -221,7 +234,7 @@ RVCommands::ResCode RVSemChecker::checkMRCEquivalence(const std::set<int> idsOfU
 			assumptions[0][GAPCASE] = getBaseCasePrecondition(side_paths, assumptions, 0, sync_unrolling);// assumes BASECASE || STEPCASE 
 			assumptions[1][GAPCASE] = getBaseCasePrecondition(side_paths, assumptions, 1, sync_unrolling);// assumes BASECASE || STEPCASE 
 			bool base_equivalance = proveExtendedBaseCase(side_paths, assumptions, sync_unrolling);// assumes GAPCASE
-			bool step_equivalance = proveStepCase(side_paths, assumptions, sync_unrolling);// assumes !GAPCASE && STEPCASE
+			bool step_equivalance = proveStepCase(side_paths, assumptions, sync_unrolling, use_klee);// assumes !GAPCASE && STEPCASE
 			if (!base_equivalance || !step_equivalance)
 				return  RVCommands::ResCode::FAIL;
 		}	
@@ -229,6 +242,7 @@ RVCommands::ResCode RVSemChecker::checkMRCEquivalence(const std::set<int> idsOfU
 
 	return RVCommands::ResCode::SUCCESS;
 }
+
 
 
 
@@ -286,39 +300,51 @@ bool RVSemChecker::proveExtendedBaseCase(const std::string side_paths[2], const 
 	string file_path = createVerificationTask(side_paths, assumptions, BASECASE_PROOF, sync_unrolling);
 	if (file_path.empty())
 		return false;
-	return rv_commands.run_klee_for_bc_proof(file_path);
+	return rv_commands.run_klee(file_path);
 }
 
-bool RVSemChecker::proveStepCase(const std::string side_paths[2], const std::string assumptions[2][3], const std::string sync_unrolling)
+
+bool RVSemChecker::proveStepCase(const std::string side_paths[2], const std::string assumptions[2][3], const std::string sync_unrolling, const bool use_klee)
 {
-	//Follow algorithm 6 in the CS_PART_EQ article
-	string file_path = createVerificationTask(side_paths, assumptions, STEPCASE_PROOF, sync_unrolling);
-	if (file_path.empty()) {
-		return false;
-	}
-	//std::string base_filename = path.substr(path.find_last_of("/\\") + 1)
-	string file_path_for_semchk = file_path.substr(0, file_path.size() - 5); // Remove the .rv.c suffix
-	file_path_for_semchk = file_path_for_semchk.substr(file_path_for_semchk.find_last_of("/") + 1); // Remove full path
+	//Follow the step case proof in Chaked's paper. Basically this is the normal proof of RVT.
 
-	bool chkres = rv_commands.run_sem_check(semchk_dir,
-		file_path_for_semchk,
-		1, // We want to block all the calls that wasn't unrolled by the sync unroll.
-		semchk_timeout,
-		m_bAbortIfUnknownCbmcErr,
-		m_c99, unitrv, mutual_term_check);
-	RVSemCheckResultReporter errcode(m_current_pair, semchk_dir, file_path_for_semchk, semchk_timeout, *m_pLog);
-	errcode = rv_commands.get_result();
-	if (DBG) {
-		string resstr("was verified to be ");
-		if (chkres)
-			resstr.append("semantically equal");
-		else
-			resstr.assign("failed the semantic check");
-		rv_errstrm << DBG_INFO << "Function pair \"" << m_current_pair->name << "\" " << resstr << ".\n";
+	if (use_klee) {
+		string file_path = createVerificationTask(side_paths, assumptions, KLEE_SEMANTIC_CHECK, sync_unrolling);
+		if (file_path.empty()) 
+			return false;
+		return rv_commands.run_klee(file_path);
 	}
-	rv_errstrm << "VERIFICATION " << (chkres ? "SUCCESSFUL\n" : "FAILED\n");
-	return chkres;
+	else {
+		string file_path = createVerificationTask(side_paths, assumptions, STEPCASE_PROOF, sync_unrolling);
+		if (file_path.empty()) {
+			return false;
+		}
+		//std::string base_filename = path.substr(path.find_last_of("/\\") + 1)
+		string file_path_for_semchk = file_path.substr(0, file_path.size() - 5); // Remove the .rv.c suffix
+		file_path_for_semchk = file_path_for_semchk.substr(file_path_for_semchk.find_last_of("/") + 1); // Remove full path
+
+		bool chkres = rv_commands.run_sem_check(semchk_dir,
+			file_path_for_semchk,
+			1, // We want to block all the calls that wasn't unrolled by the sync unroll.
+			semchk_timeout,
+			m_bAbortIfUnknownCbmcErr,
+			m_c99, unitrv, mutual_term_check);
+		RVSemCheckResultReporter errcode(m_current_pair, semchk_dir, file_path_for_semchk, semchk_timeout, *m_pLog);
+		errcode = rv_commands.get_result();
+		if (DBG) {
+			string resstr("was verified to be ");
+			if (chkres)
+				resstr.append("semantically equal");
+			else
+				resstr.assign("failed the semantic check");
+			rv_errstrm << DBG_INFO << "Function pair \"" << m_current_pair->name << "\" " << resstr << ".\n";
+		}
+		rv_errstrm << "VERIFICATION " << (chkres ? "SUCCESSFUL\n" : "FAILED\n");
+		return chkres;
+	}
+	
 }
+
 
 const std::string RVSemChecker::generateSuffix(const FileGenerationMode mode)
 {
@@ -331,6 +357,7 @@ const std::string RVSemChecker::generateSuffix(const FileGenerationMode mode)
 	case SYNC_UNROLLING: return "su.rv";
 	case CHECK_STEPS_COEXIST: return "chk_steps.rv";
 	case CHECK_SU_ASSUMPTIONS: return "chk_su_assmp.rv";
+	case KLEE_SEMANTIC_CHECK: return "sc_proof.klee";
 	default:
 		rv_errstrm << "received unknown FileGenerationMode:" << mode;
 		return NULL;
@@ -798,7 +825,7 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 		m_temps.print("int rv0_reached_rec_call = 0;\n");
 		m_temps.print("int rv1_reached_rec_call = 0;\n");
 	}
-	if (mode == BASECASE_PROOF) {
+	if (mode == BASECASE_PROOF || mode == KLEE_SEMANTIC_CHECK) {
 		// Add KLEE includes
 		m_temps.print("#include \"../../klee_src/include/klee/klee.h\"\n");
 		m_temps.print("#include <assert.h>");
@@ -831,7 +858,7 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 
 
 
-	if (mode == BASECASE_PRECONDITION || mode == STEPCASE_PROOF || mode == GET_ALL_PATHS) {
+	if (mode == BASECASE_PRECONDITION || mode == STEPCASE_PROOF || mode == GET_ALL_PATHS || KLEE_SEMANTIC_CHECK) {
 		unrollSide(0, m_current_pair->side_name[0], ren, sync_unrolling, mode,assumptions);
 		unrollSide(1, m_current_pair->side_name[1], ren, sync_unrolling, mode, assumptions);
 		m_temps.flush();

@@ -611,7 +611,7 @@ std::string RVCommands::run_sync_unrolling_generation(const std::string& file_pa
 
 }
 
-bool RVCommands::run_klee_for_bc_proof(const std::string& file_path)
+bool RVCommands::run_klee(const std::string& file_path)
 {
 	int ret = -1;
 	std::string command("rv_send_to_klee.py");

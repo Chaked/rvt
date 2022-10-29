@@ -268,6 +268,7 @@ const RVTextualUnroller::ModelChecker RVTextualUnroller::modeToModel(const RVSem
 	case RVSemChecker::GET_ALL_PATHS:
 	case RVSemChecker::BLOCK_UNADDRESSED:
 	case RVSemChecker::BASECASE_PRECONDITION: return RVTextualUnroller::PATH_CRAWLER;
+	case RVSemChecker::KLEE_SEMANTIC_CHECK:
 	case RVSemChecker::BASECASE_PROOF: return RVTextualUnroller::KLEE;
 	default:
 		break;
@@ -278,6 +279,7 @@ const RVTextualUnroller::DeepestMode RVTextualUnroller::modeToDeepestMode(const 
 {
 	switch (mode)
 	{
+	case RVSemChecker::KLEE_SEMANTIC_CHECK:
 	case RVSemChecker::STEPCASE_PROOF: return CALL_UF;
 	case RVSemChecker::BLOCK_UNADDRESSED:
 	case RVSemChecker::BASECASE_PRECONDITION: return ASSUME_FALSE;

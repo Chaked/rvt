@@ -51,6 +51,7 @@ RV_LOC_MSGS_ENG_BEGIN
 	    "  -c99              C99 compliance\n"
 		"  -nooutline_funcs  don't replace arithmetic operators with outline functions\n"
 		" -norvt Do not apply RVT semantic check\n"
+		" -klee Use KLEE as the model-checker instead of the default one (CBMC)\n"
 	//    "  -continue_on_fail    keep running even if CBMC returns an uninterpretable result.\n"
 	//	"  -debug <section(s)>  Emit debug prints to stderr. <section(s)> code in octal\n"
 	//	"  -directives <directives file name>  Directives file with channel and check point definitions\n"
@@ -194,7 +195,7 @@ bool RVOptions::parse_options(int argc, char* const argv[])
   unitrv = false;
   frama = false;
   enable_reve_semantic_check = false;
-  disable_rvt_semantic_check = false;
+  use_klee_semantic_check = false;
   if( argc < 3 )
 	return false;
 
@@ -391,11 +392,11 @@ bool RVOptions::parse_options(int argc, char* const argv[])
 	else if (!strcmp(argv[i], "-val")) {
 		frama = true;
 	}
-	else if (!strcmp(argv[i], "-norvt")) {
-		disable_rvt_semantic_check = true;
-	}
 	else if (!strcmp(argv[i], "-usereve")) {
 		enable_reve_semantic_check = true;
+	}
+	else if (!strcmp(argv[i], "-klee")) {
+		use_klee_semantic_check  = true;
 	}
 	else if (!strcmp(argv[i], "-unroll")){ 
 		if( ++i >= optc || sscanf(argv[i],"%d",&side0_unroll_threshold) < 1 || side0_unroll_threshold < 0) {

@@ -28,8 +28,8 @@ class RVMain
 	RVBoolStatus abandone_output(int f0_id);
 
   public:
-	bool disable_rvt_semantic_check;
 	bool enable_reve_semantic_check;
+	bool use_klee_semantic_check;
 
   protected:
 	static const std::string UNINITED;
