@@ -57,9 +57,9 @@ def generate_su():
     grep = "cat {file}.{num}.cbmc_res.txt | egrep -E 'rv{side}_depth|rv{side}_call_site' > {file}.{side}.{num}.su_res.txt"
     su_both_sides = {"side0": {}, "side1": {}}
     for i in range(3, 5):  
-        # We run CBMC increasingly to find an unwinding factor where the functions synchronises. We know we found one when CBMC produces a counterexample. 
+        # We run CBMC increasingly to find an unwinding factor where the functions synchronizes. We know we found one when CBMC produces a counterexample. 
         os.system(cbmc.format(num=i, file=ver_file))
-        # From CBMC's output we check if we had a counter example. If so it will contain the auxiliary varialbes of depth and call_site that RVT has added
+        # From CBMC's output we check if we had a counter example. If so it will contain the auxiliary variables of depth and call_site that RVT has added
         os.system(grep.format(num=i,file=ver_file, side=0))
         os.system(grep.format(num=i,file=ver_file, side=1))
         found = 0

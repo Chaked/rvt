@@ -66,7 +66,7 @@ class RVCommands
 	bool run_outline_mod(const std::string& fname);
 	int  run_minisat(const std::string& opbFile, const std::string& assignmentFile);
 	bool run_klee(const std::string& file_path);
-
+	
 	int run_change_fun_name(const int script_command, const std::string& filePath0, const std::string& filePath1, const std::string& funName0 = NO_ARG, const std::string& funName1 = NO_ARG);
 
 	ResCode get_result(void);

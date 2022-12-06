@@ -297,7 +297,7 @@ const string RVTextualUnroller::modelAssumeStatement() {
 		return "__CPROVER_assume";
 	case RVTextualUnroller::PATH_CRAWLER:
 		return  "pathcrawler_assume";
-	case RVTextualUnroller::KLEE:
+	case RVTextualUnroller::KLEE: 
 		return "klee_assume";
 	default:
 		rv_errstrm << "**  Error: Given model in create_assume_false_deep_func is not on list: " << model << "\n";

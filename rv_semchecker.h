@@ -30,7 +30,7 @@ public:
 	RVCommands::ResCode check_semantic_equivalence(int f0_id, const std::set<int> idsOfUfs[2], std::string side0_fpath, std::string side1_fpath, const bool apply_MRC_PART_EQ, const bool use_klee);
 	const RVFuncPair* getMainPair(void) const { return m_mainPair; }
 	enum FileGenerationMode { GET_ALL_PATHS, BASECASE_PROOF, BASECASE_PRECONDITION,STEPCASE_PROOF, SYNC_UNROLLING, CHECK_STEPS_COEXIST,CHECK_SU_ASSUMPTIONS, BLOCK_UNADDRESSED,KLEE_SEMANTIC_CHECK, UNDEFINED,NO_CS_PART_EQ };
-	enum Cases { BASECASE, GAPCASE, STEPCASE };// TODO: Add documantation for those modes
+	enum Cases { BASECASE, GAPCASE, STEPCASE };// BASECASE is the natural base case of the function. GAPCASE is the basecase after the function was sync-unrolled according to the current path being verified. STEPCASE is the current path being verified.
 
 private:
 	
@@ -78,7 +78,7 @@ private:
 	const std::string generateSuffix(const FileGenerationMode mode);
 	const std::string getRVname(const std::string name, const int side);
 	bool checkAssumptions(const std::string side_paths[2], const std::string assumptions[2][3], const FileGenerationMode mode);
-	int cs_ts; // This is a timestamp counter for files generated fo the CS_PART_EQ proof
+	int cs_ts; // This is a time stamp counter for files generated for the CS_PART_EQ proof
 
 };
 

@@ -2295,7 +2295,6 @@ void RVUFGen::gen_one_uf(RVFuncPair* _pfp, bool seq_equiv_to_cps, bool rec_func_
 ///</param>
 void RVUFGen::gen_one_uf_in_both_sides(bool seq_equiv_to_cps, bool rec_func_uf)
 {
-
 	std::string& name = pfp->name;
 	uf_name_list.push_back(name);
 
@@ -3679,12 +3678,12 @@ void RVMainGen::gen_premain_assumptions()
 		break;
 	}
 	case RVSemChecker::KLEE_SEMANTIC_CHECK: { // assume !GAPCASE && STEPCASE
-		string negated_bc = "!((" + adjust_var_names(assumptions[0][RVSemChecker::GAPCASE], 0) + ") || (" + adjust_var_names(assumptions[1][RVSemChecker::GAPCASE], 1) + "))";
+		string negated_bc = "!((" + convert_assumption_to_klee(adjust_var_names(assumptions[0][RVSemChecker::GAPCASE], 0)) + ") | (" + convert_assumption_to_klee(adjust_var_names(assumptions[1][RVSemChecker::GAPCASE], 1)) + "))";
 		string side_assumption[2];
 		side_assumption[0] = "(" + assumptions[0][RVSemChecker::STEPCASE] + ")";
-		side_assumption[0] = adjust_var_names(side_assumption[0], 0);
+		side_assumption[0] = convert_assumption_to_klee(adjust_var_names(side_assumption[0], 0));
 		side_assumption[1] = "(" + assumptions[1][RVSemChecker::STEPCASE] + ")";
-		side_assumption[1] = adjust_var_names(side_assumption[1], 1);
+		side_assumption[1] = convert_assumption_to_klee(adjust_var_names(side_assumption[1], 1));
 		temps.print(" klee_assume(" + negated_bc + ");\n");
 		temps.print(" klee_assume(" + side_assumption[0] + ");\n");
 		temps.print("  klee_assume(" + side_assumption[1] + ");\n");

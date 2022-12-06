@@ -131,13 +131,17 @@ RVCommands::ResCode RVSemChecker::check_semantic_equivalence(int f0_id, const st
 	/***End of Maor's separate-basecase proof***/
 
 	if (use_klee) {
+		if (DBG)  rv_errstrm << "Trying to prove semantic equivalence with KLEE\n";
+		decision_params.pIdsOfUfs_0 = idsOfUfs;
+		decision_params.pIdsOfUfs_1 = idsOfUfs + 1;
+		m_current_pair = pfp;
 		string side_paths[2] = { side0_fpath, side1_fpath };
 		string assumptions[2][3] = { {"1","1","1" },{"1","1","1" } };
 		// The proveStepCase is in fact the normal proof of RVT. In fact, the 'else' part can  theoretically be replaced with the same line below: 
 		// proveStepCase(side_paths, assumptions, "", use_klee)
 		// But this should be verified thoroughly.
 		if (proveStepCase(side_paths, assumptions, "", use_klee))
-			return RVCommands::SUCCESS;
+			return errcode = RVCommands::SUCCESS;;
 	}
 	else {
 
@@ -185,11 +189,11 @@ RVCommands::ResCode RVSemChecker::check_semantic_equivalence(int f0_id, const st
 		// MRC stands for Multiple Recursive Calls
 		RVCommands::ResCode res = checkMRCEquivalence(idsOfUfs, side0_fpath, side1_fpath,use_klee);
 		if (res == RVCommands::ResCode::SUCCESS)
-			return res;
+			return errcode = RVCommands::SUCCESS;
 		// If (MRC-PART-EQ) failed, continue normally.
 	}
 
-	return RVCommands::FAIL;
+	return errcode = RVCommands::FAIL;
 }
 
 // The implementation of FULL-PART-EQ in Chaked's paper (Alg. 4)
@@ -858,7 +862,7 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 
 
 
-	if (mode == BASECASE_PRECONDITION || mode == STEPCASE_PROOF || mode == GET_ALL_PATHS || KLEE_SEMANTIC_CHECK) {
+	if (mode == BASECASE_PRECONDITION || mode == STEPCASE_PROOF || mode == GET_ALL_PATHS || mode == KLEE_SEMANTIC_CHECK) {
 		unrollSide(0, m_current_pair->side_name[0], ren, sync_unrolling, mode,assumptions);
 		unrollSide(1, m_current_pair->side_name[1], ren, sync_unrolling, mode, assumptions);
 		m_temps.flush();
@@ -880,7 +884,7 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 		m_temps.flush();
 	}
 	unique_ptr<RVUFGen> ufgen = NULL;
-	if (mode == STEPCASE_PROOF) {
+	if (mode == STEPCASE_PROOF || mode == KLEE_SEMANTIC_CHECK) {
 		/* decide which pairs will be generated as UFs */
 		m_mainPair = maingen.get_main_pair();
 		string aufname("");
@@ -895,6 +899,7 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 		sum1.start(frama);
 		ufgen = unique_ptr<RVUFGen>(new RVUFGen(m_temps, sum0, sum1, false));
 		
+		ufgen->set_file_generation_mode(mode);
 		ufgen->set_unitrv(unitrv);
 		ufgen->set_rens(rv_parser.side_parsetree, ren);
 		ufgen->set_ubs_depth(ubs_depth_k);
@@ -904,6 +909,7 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 		ufgen->set_is_mutual_termination_set(mutual_term_check);
 		ufgen->setMain(this);
 	}
+	
 
 	if (!print_global_decls(ren, mode)) {
 		rv_errstrm << "Failed printing globals\n";
@@ -912,17 +918,26 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 	}
 	m_temps.flush();
 
+	if (mode == STEPCASE_PROOF || mode == KLEE_SEMANTIC_CHECK) {
+		/* When using the KLEE's UF generator in RVUFGen::gen_one_uf_in_both_sides, RVT print the function and do
+		   NOT add them to the parse tree. Hence, we can not print their prototypes in print_global_decls()
+		   bellow and they are called in the function bodies without being declared before. So Printing them here
+		   solve this problem.*/
+		if(mode == KLEE_SEMANTIC_CHECK) m_temps.print("\n\n/*** UF's section started ***/\n");
+		ufgen->gen_ufs(decision_params.allow_cps_in_ufs); // makes equivalent descendants uninterpreted.
+		ufgen->gen_one_uf(semchk_pair, decision_params.allow_cps_in_ufs, true); // makes a recursive call uninterpreted.
+		if (mode == KLEE_SEMANTIC_CHECK) m_temps.print("\n/*** UF's section ended ***/\n");
+		m_temps.flush();
+	}
+
 	if ((mode != CHECK_STEPS_COEXIST && mode != CHECK_SU_ASSUMPTIONS) && !print_function_bodies(ren)) {
 		rv_errstrm << "Failed printing function bodies\n";
 		keep_all_code = false;
 		return "";
 	}
 
-	if (mode == STEPCASE_PROOF) {
-		ufgen->gen_ufs(decision_params.allow_cps_in_ufs); // makes equivalent descendants uninterpreted.
-		ufgen->gen_one_uf(semchk_pair, decision_params.allow_cps_in_ufs, true); // makes a recursive call uninterpreted.
-	}
-	if (mode == BASECASE_PROOF || mode == STEPCASE_PROOF || mode == SYNC_UNROLLING || mode == CHECK_STEPS_COEXIST || mode == CHECK_SU_ASSUMPTIONS) {
+	
+	if (mode == BASECASE_PROOF || mode == STEPCASE_PROOF || mode == SYNC_UNROLLING || mode == CHECK_STEPS_COEXIST || mode == CHECK_SU_ASSUMPTIONS || mode == KLEE_SEMANTIC_CHECK) {
 		//Generating the main function
 		m_temps.print("  /* now starting main */\n");
 		m_temps.gen_main_head();
