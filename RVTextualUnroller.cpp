@@ -268,6 +268,7 @@ const RVTextualUnroller::ModelChecker RVTextualUnroller::modeToModel(const RVSem
 	case RVSemChecker::GET_ALL_PATHS:
 	case RVSemChecker::BLOCK_UNADDRESSED:
 	case RVSemChecker::BASECASE_PRECONDITION: return RVTextualUnroller::PATH_CRAWLER;
+	case RVSemChecker::KLEE_SEMANTIC_CHECK:
 	case RVSemChecker::BASECASE_PROOF: return RVTextualUnroller::KLEE;
 	default:
 		break;
@@ -278,6 +279,7 @@ const RVTextualUnroller::DeepestMode RVTextualUnroller::modeToDeepestMode(const 
 {
 	switch (mode)
 	{
+	case RVSemChecker::KLEE_SEMANTIC_CHECK:
 	case RVSemChecker::STEPCASE_PROOF: return CALL_UF;
 	case RVSemChecker::BLOCK_UNADDRESSED:
 	case RVSemChecker::BASECASE_PRECONDITION: return ASSUME_FALSE;
@@ -295,7 +297,7 @@ const string RVTextualUnroller::modelAssumeStatement() {
 		return "__CPROVER_assume";
 	case RVTextualUnroller::PATH_CRAWLER:
 		return  "pathcrawler_assume";
-	case RVTextualUnroller::KLEE:
+	case RVTextualUnroller::KLEE: 
 		return "klee_assume";
 	default:
 		rv_errstrm << "**  Error: Given model in create_assume_false_deep_func is not on list: " << model << "\n";
@@ -447,7 +449,7 @@ bool RVTextualUnroller::create_granular_unrolling(const std::string& func_name, 
 			if(deepest_mode!=CALL_UF) toggle_flag_upon_basecases(dup_def);
 			original_def->insertBeforeTransUnit(dup_def, parsetree->Parse_TOS->transUnit);
 			// Redirect the father i-th recursive call to call the new iteration  
-			adjustFunctionCalls(caller_def, caller_def->decl->name->name, unrolled_named, std::stoi(loc), depth);
+			adjustFunctionCalls(caller_def, original_def->decl->name->name, unrolled_named, std::stoi(loc), depth);
 			// Unroll the new iteration
 			if (!create_granular_unrolling(func_name, rec_call_location, depth, dup_def, original_def))
 				return false;
@@ -527,7 +529,6 @@ RVSyncUnroller::~RVSyncUnroller() {
 
 void RVSyncUnroller::blockBaseCase(const std::string bc_assumptions[2])
 {
-
 	for (int side = 0; side < 2; side++)
 	{
 		RVTextualUnroller* textualUnroller = new RVTextualUnroller(parsetrees[side], RVTextualUnroller::UNDEFINED, RVTextualUnroller::CBMC);
@@ -638,7 +639,7 @@ bool RVSyncUnroller::process(Expression* expr) {
 	for (const auto& sub_expr : *sub_exprs) {
 		process(sub_expr);
 	}
-
+	
 	
 	return true;
 }

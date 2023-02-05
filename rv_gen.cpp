@@ -147,12 +147,16 @@ void RVGen::gen_decl_low(Type* print_type, const char* prefix, Symbol* orig_sym,
 
 	if (pSide != NULL)
 		add_prefix_to_type(pSide->get_side_prefix(), tmp);
-	if (isArr && is_pointer2pointer(print_type) && mode != RVSemChecker::FileGenerationMode::BASECASE_PROOF) // When usinf KLEE, we don't need to handle allocations the same way we do for CBMC. Transforming the pointer to symbolic variable should be enough.
+	if (isArr && is_pointer2pointer(print_type) && 
+		mode != RVSemChecker::FileGenerationMode::BASECASE_PROOF && 
+		mode != RVSemChecker::FileGenerationMode::KLEE_SEMANTIC_CHECK) // When using KLEE, we don't need to handle allocations the same way we do for CBMC. Transforming the pointer to symbolic variable SHOULD be enough.
 		gen_ptr2array_decl(tmp, print_type, &sym, ACT_BY);
 	else
 		temps.gen_var_decl_text(RVGenCtx::get_print_type_basic(tmp, &sym), ACT_BY); // we use this function because we want declarations to go into a separate stream (to be printed in the beginning of the function)
 	// delete tmp is a bug here as all the types are registered in Project. Later it'll delete them all.
-	if (mode == RVSemChecker::FileGenerationMode::BASECASE_PROOF && prefix[3] == '1') {
+	if ((mode == RVSemChecker::FileGenerationMode::BASECASE_PROOF || 
+		mode == RVSemChecker::FileGenerationMode::KLEE_SEMANTIC_CHECK)
+		&& prefix[3] == '1') {
 		/*We generate symbolic variables only for the second side. The first side will be defined by it.
 		*/
 		temps.gen_symbolic_var(sym.name, ACT_BY);
@@ -2291,26 +2295,25 @@ void RVUFGen::gen_one_uf(RVFuncPair* _pfp, bool seq_equiv_to_cps, bool rec_func_
 ///</param>
 void RVUFGen::gen_one_uf_in_both_sides(bool seq_equiv_to_cps, bool rec_func_uf)
 {
-
 	std::string& name = pfp->name;
 	uf_name_list.push_back(name);
 
-#ifdef CBMC_UF
-	static int counter = 0;
-	//RVSummarizer sum(pfp);
-	gen_side0_cbmc_uf(counter, rec_func_uf);
-	gen_side1_cbmc_uf(counter, rec_func_uf);
-	++counter;
-#else
-	uf_strname[0] = temps.uf_array_name(name) + "[" + temps.uf_count_name(name, 0) + "].";
-	uf_strname[1] = temps.uf_array_name(name) + "[" + rv_uf_ind + "].";
-	gen_uf_array();
+	if (mode == RVSemChecker::FileGenerationMode::KLEE_SEMANTIC_CHECK) {
+		uf_strname[0] = temps.uf_array_name(name) + "[" + temps.uf_count_name(name, 0) + "].";
+		uf_strname[1] = temps.uf_array_name(name) + "[" + rv_uf_ind + "].";
+		gen_uf_array();
+		
+		gen_side0_uf();
+		gen_side1_uf(seq_equiv_to_cps);
 
-	gen_side0_uf();
-	gen_side1_uf(seq_equiv_to_cps);
-
-	pfp = NULL;
-#endif
+		pfp = NULL;
+	} else {
+		static int counter = 0;
+		//RVSummarizer sum(pfp);
+		gen_side0_cbmc_uf(counter, rec_func_uf);
+		gen_side1_cbmc_uf(counter, rec_func_uf);
+		++counter;
+	}	
 }
 
 void RVUFGen::gen_ufs(bool seq_equiv_to_cps)
@@ -3190,7 +3193,7 @@ void RVMainGen::gen_arg_decl()
 
 void RVMainGen::gen_arg_alloc()
 {
-	if (mode == RVSemChecker::FileGenerationMode::BASECASE_PROOF) return; //When using KLEE we want it to handle the symbolic allocations.
+	if (mode == RVSemChecker::FileGenerationMode::BASECASE_PROOF || mode == RVSemChecker::FileGenerationMode::KLEE_SEMANTIC_CHECK) return; //When using KLEE we want it to handle the symbolic allocations.
 	gen_arg_alloc_side(proto0, SIDE0);
 	gen_arg_alloc_side(proto1, SIDE1);
 }
@@ -3629,10 +3632,14 @@ std::string RVGen::convert_assumption_to_klee(const std::string predicate)
 	string bitwise_and = std::regex_replace(predicate, std::regex("&&"), "&");
 	// "|" is a special character in regex and is hard to escape (previous attempts have failed).
 	// Therefore we use this ugly self made function replace_all above. God knows why C++ 
-	// has'nt sorted this out yet..
+	// hasn't sorted this out yet..
 	return replace_all(bitwise_and, "||", "|");
 }
 
+bool RVGen::gapcases_are_defined() {
+	return assumptions[0][RVSemChecker::GAPCASE].compare("1") != 0 &&
+		assumptions[1][RVSemChecker::GAPCASE].compare("1") != 0;
+}
 
 void RVMainGen::gen_premain_assumptions()
 {
@@ -3663,15 +3670,31 @@ void RVMainGen::gen_premain_assumptions()
 		break;
 	}
 	case RVSemChecker::STEPCASE_PROOF: { // assume !GAPCASE && STEPCASE
-		string negated_bc = "!((" + adjust_var_names(assumptions[0][RVSemChecker::GAPCASE],0) +") || (" + adjust_var_names(assumptions[1][RVSemChecker::GAPCASE],1) + "))";
+		if (gapcases_are_defined()) {
+			string negated_bc = "!((" + adjust_var_names(assumptions[0][RVSemChecker::GAPCASE], 0) + ") || (" + adjust_var_names(assumptions[1][RVSemChecker::GAPCASE], 1) + "))";
+			temps.print(" __CPROVER_assume(" + negated_bc + ");\n");
+		}
 		string side_assumption[2];
 		side_assumption[0] = "(" + assumptions[0][RVSemChecker::STEPCASE] + ")";
 		side_assumption[0] = adjust_var_names(side_assumption[0], 0);
 		side_assumption[1] = "(" + assumptions[1][RVSemChecker::STEPCASE] + ")";
 		side_assumption[1] = adjust_var_names(side_assumption[1], 1);
-		temps.print(" __CPROVER_assume(" + negated_bc + ");\n");
 		temps.print(" __CPROVER_assume(" + side_assumption[0] + ");\n");
 		temps.print("  __CPROVER_assume(" + side_assumption[1] + ");\n");
+		break;
+	}
+	case RVSemChecker::KLEE_SEMANTIC_CHECK: { // assume !GAPCASE && STEPCASE
+		if (gapcases_are_defined()) {
+			string negated_bc = "!((" + convert_assumption_to_klee(adjust_var_names(assumptions[0][RVSemChecker::GAPCASE], 0)) + ") | (" + convert_assumption_to_klee(adjust_var_names(assumptions[1][RVSemChecker::GAPCASE], 1)) + "))";
+			temps.print(" klee_assume(" + negated_bc + ");\n");
+		}
+		string side_assumption[2];
+		side_assumption[0] = "(" + assumptions[0][RVSemChecker::STEPCASE] + ")";
+		side_assumption[0] = convert_assumption_to_klee(adjust_var_names(side_assumption[0], 0));
+		side_assumption[1] = "(" + assumptions[1][RVSemChecker::STEPCASE] + ")";
+		side_assumption[1] = convert_assumption_to_klee(adjust_var_names(side_assumption[1], 1));
+		temps.print(" klee_assume(" + side_assumption[0] + ");\n");
+		temps.print("  klee_assume(" + side_assumption[1] + ");\n");
 		break;
 	}
 	case RVSemChecker::CHECK_SU_ASSUMPTIONS:

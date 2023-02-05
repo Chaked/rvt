@@ -49,6 +49,7 @@ class RVGen : public RVCtool
 
 	void set_read_only_globals(SymbolVector vec[2]);
 	bool ignore_in_global(Symbol* sym, int side);
+	bool gapcases_are_defined();
 
 	void set_look_back(int _look_back)
 	  { look_back = _look_back; }

@@ -1,0 +1,15 @@
+int f91(int a) {
+	if (a > 100)
+		return (a - 10);
+	if (a > 89) 
+		return 91;
+	if (a > 35 && a < 80)
+		return f91(f91(f91(a + 22)));
+	return f91(f91(a + 11));
+}
+
+int main() {
+	int i1;
+	int res1 = f91(i1);
+	return res1;
+}

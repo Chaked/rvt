@@ -2,7 +2,7 @@
 # From the main server, where docker is installed, do the following:
 
 # Run RVT's service
-docker run -d --cap-add=SYS_PTRACE --restart=always -p 3051:22 -p 3018:3017 --name rvt chaked/rvt:v7.2 /bin/bash /home/setup
+docker run -d --cap-add=SYS_PTRACE --restart=always -p 3051:22 -p 3018:3017 --name rvt chaked/rvt:v7.4 /bin/bash /home/setup
 
 # Run KLEE's service
 docker run --restart=always -ti --ulimit='stack=-1:-1' --name kleervt chaked/rvt_klee:v1 /bin/bash /home/klee/rvt_service/setup
