@@ -12,7 +12,7 @@ klee_container_name = 'kleervt'
 stop_container = 'docker kill {cnt_name}'
 remove_container = 'docker rm {cnt_name}'
 
-run_rvt = 'docker run -d --cap-add=SYS_PTRACE --restart=always -p 3051:22 -p 3018:3017 --name rvt chaked/rvt:v7.3 /bin/bash /home/setup'
+run_rvt = 'docker run -d --cap-add=SYS_PTRACE --restart=always -p 3051:22 -p 3018:3017 --name rvt chaked/rvt:v7.4 /bin/bash /home/setup'
 run_klee = "docker run --restart=always -ti --ulimit='stack=-1:-1' --name kleervt chaked/rvt_klee:v1 /bin/bash /home/klee/rvt_service/setup"
 
 def main():
