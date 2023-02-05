@@ -1278,7 +1278,7 @@ public:
 			
 																															// The core of RVT proof.
 		RVCommands::ResCode rvtResult = semchecker.check_semantic_equivalence(f0, uf, side0_fpath, side1_fpath, apply_unbalanced_proof, m_semchecker.use_klee_semantic_check);
-			
+			 
 		Console::WriteLine("-*-*-*-*-*-*-*  Out -*-*-*-*-*-*-*-*-*-*-");
 		if (rvtResult == RVCommands::SUCCESS)
 			return RVT_Equal;

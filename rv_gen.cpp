@@ -2302,7 +2302,7 @@ void RVUFGen::gen_one_uf_in_both_sides(bool seq_equiv_to_cps, bool rec_func_uf)
 		uf_strname[0] = temps.uf_array_name(name) + "[" + temps.uf_count_name(name, 0) + "].";
 		uf_strname[1] = temps.uf_array_name(name) + "[" + rv_uf_ind + "].";
 		gen_uf_array();
-
+		
 		gen_side0_uf();
 		gen_side1_uf(seq_equiv_to_cps);
 
@@ -3632,10 +3632,14 @@ std::string RVGen::convert_assumption_to_klee(const std::string predicate)
 	string bitwise_and = std::regex_replace(predicate, std::regex("&&"), "&");
 	// "|" is a special character in regex and is hard to escape (previous attempts have failed).
 	// Therefore we use this ugly self made function replace_all above. God knows why C++ 
-	// has'nt sorted this out yet..
+	// hasn't sorted this out yet..
 	return replace_all(bitwise_and, "||", "|");
 }
 
+bool RVGen::gapcases_are_defined() {
+	return assumptions[0][RVSemChecker::GAPCASE].compare("1") != 0 &&
+		assumptions[1][RVSemChecker::GAPCASE].compare("1") != 0;
+}
 
 void RVMainGen::gen_premain_assumptions()
 {
@@ -3666,25 +3670,29 @@ void RVMainGen::gen_premain_assumptions()
 		break;
 	}
 	case RVSemChecker::STEPCASE_PROOF: { // assume !GAPCASE && STEPCASE
-		string negated_bc = "!((" + adjust_var_names(assumptions[0][RVSemChecker::GAPCASE],0) +") || (" + adjust_var_names(assumptions[1][RVSemChecker::GAPCASE],1) + "))";
+		if (gapcases_are_defined()) {
+			string negated_bc = "!((" + adjust_var_names(assumptions[0][RVSemChecker::GAPCASE], 0) + ") || (" + adjust_var_names(assumptions[1][RVSemChecker::GAPCASE], 1) + "))";
+			temps.print(" __CPROVER_assume(" + negated_bc + ");\n");
+		}
 		string side_assumption[2];
 		side_assumption[0] = "(" + assumptions[0][RVSemChecker::STEPCASE] + ")";
 		side_assumption[0] = adjust_var_names(side_assumption[0], 0);
 		side_assumption[1] = "(" + assumptions[1][RVSemChecker::STEPCASE] + ")";
 		side_assumption[1] = adjust_var_names(side_assumption[1], 1);
-		temps.print(" __CPROVER_assume(" + negated_bc + ");\n");
 		temps.print(" __CPROVER_assume(" + side_assumption[0] + ");\n");
 		temps.print("  __CPROVER_assume(" + side_assumption[1] + ");\n");
 		break;
 	}
 	case RVSemChecker::KLEE_SEMANTIC_CHECK: { // assume !GAPCASE && STEPCASE
-		string negated_bc = "!((" + convert_assumption_to_klee(adjust_var_names(assumptions[0][RVSemChecker::GAPCASE], 0)) + ") | (" + convert_assumption_to_klee(adjust_var_names(assumptions[1][RVSemChecker::GAPCASE], 1)) + "))";
+		if (gapcases_are_defined()) {
+			string negated_bc = "!((" + convert_assumption_to_klee(adjust_var_names(assumptions[0][RVSemChecker::GAPCASE], 0)) + ") | (" + convert_assumption_to_klee(adjust_var_names(assumptions[1][RVSemChecker::GAPCASE], 1)) + "))";
+			temps.print(" klee_assume(" + negated_bc + ");\n");
+		}
 		string side_assumption[2];
 		side_assumption[0] = "(" + assumptions[0][RVSemChecker::STEPCASE] + ")";
 		side_assumption[0] = convert_assumption_to_klee(adjust_var_names(side_assumption[0], 0));
 		side_assumption[1] = "(" + assumptions[1][RVSemChecker::STEPCASE] + ")";
 		side_assumption[1] = convert_assumption_to_klee(adjust_var_names(side_assumption[1], 1));
-		temps.print(" klee_assume(" + negated_bc + ");\n");
 		temps.print(" klee_assume(" + side_assumption[0] + ");\n");
 		temps.print("  klee_assume(" + side_assumption[1] + ");\n");
 		break;

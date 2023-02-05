@@ -1,5 +1,6 @@
 # This is a regression-testing script. It runs on all examples in rvtweb/samples, and compares to the results in the res.json files. 
-# Running: python RVT_regression_testing.py
+# Running: python RVT_regression_testing.py <-klee>
+
 import sys
 import os
 import subprocess
@@ -21,7 +22,7 @@ def main():
     i = 0
     print('RVT Regression Testing\nEach test will state whether:\n'
           '1. Is the pair equivalent?\n'
-          '2. Could RVT prove it until now? (given the parameters in prms.txt)\n'
+          '2. RVT\'s result until now? (given the parameters in prms.txt)\n'
           '3. Actual result of the test - UPPERCASE RESULT MEANS DIVERSION\n')
     for sample in os.listdir(tests):
         sample.replace(' ','\ ')
@@ -48,7 +49,7 @@ def main():
         test_file = "test_output" + str(i) + ".txt"
         i += 1
         with open(test_file, mode='w') as o_w:
-            command = '{r} {p} {p1} {p2}'.format(r=rvt, p=prms, p1=p1, p2=p2)
+            command = '{r} {p} {klee} {p1} {p2}'.format(r=rvt, p=prms,klee=USE_KLEE, p1=p1, p2=p2)
             p = subprocess.Popen(command, stdout=o_w,stderr=o_w, shell=True)
             p.communicate()
         with open(test_file, mode='r') as o_r:
@@ -62,4 +63,9 @@ def main():
 
 
 if __name__ == '__main__':
+    if '-klee' in str(sys.argv):
+        USE_KLEE = '-klee'
+        print('Using KLEE instead of CBMC for semantic check')
+    else:
+        USE_KLEE = ''
     main()

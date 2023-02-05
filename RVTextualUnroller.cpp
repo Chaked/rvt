@@ -449,7 +449,7 @@ bool RVTextualUnroller::create_granular_unrolling(const std::string& func_name, 
 			if(deepest_mode!=CALL_UF) toggle_flag_upon_basecases(dup_def);
 			original_def->insertBeforeTransUnit(dup_def, parsetree->Parse_TOS->transUnit);
 			// Redirect the father i-th recursive call to call the new iteration  
-			adjustFunctionCalls(caller_def, caller_def->decl->name->name, unrolled_named, std::stoi(loc), depth);
+			adjustFunctionCalls(caller_def, original_def->decl->name->name, unrolled_named, std::stoi(loc), depth);
 			// Unroll the new iteration
 			if (!create_granular_unrolling(func_name, rec_call_location, depth, dup_def, original_def))
 				return false;
@@ -529,7 +529,6 @@ RVSyncUnroller::~RVSyncUnroller() {
 
 void RVSyncUnroller::blockBaseCase(const std::string bc_assumptions[2])
 {
-
 	for (int side = 0; side < 2; side++)
 	{
 		RVTextualUnroller* textualUnroller = new RVTextualUnroller(parsetrees[side], RVTextualUnroller::UNDEFINED, RVTextualUnroller::CBMC);
@@ -640,7 +639,7 @@ bool RVSyncUnroller::process(Expression* expr) {
 	for (const auto& sub_expr : *sub_exprs) {
 		process(sub_expr);
 	}
-
+	
 	
 	return true;
 }

@@ -30,7 +30,7 @@ class RVMain
   public:
 	bool enable_reve_semantic_check;
 	bool use_klee_semantic_check; // Use KLEE for semantic check instead of CBMC
-
+	
   protected:
 	static const std::string UNINITED;
 	std::string base_dir;

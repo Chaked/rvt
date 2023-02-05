@@ -1,3 +1,4 @@
+// Note - Value analysis is broken because we use a deprecated version Frama-C
 int r(int n){
   if (n < 0) return 8;
   return 5;

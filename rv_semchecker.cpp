@@ -231,6 +231,7 @@ RVCommands::ResCode RVSemChecker::checkMRCEquivalence(const std::set<int> idsOfU
 
 			string sync_unrolling = generateSyncUnrolling(side_paths, assumptions);// !BASECASE && STEPCASE 
 			
+			
 			// If we could not find a sync unrolling, there is no point in continuing this proof.
 			if (sync_unrolling.empty() || sync_unrolling.compare("{\n\t\"side0\" : {},\n\t\"side1\" : {}\n}") == 0)
 				return  RVCommands::ResCode::FAIL;
@@ -291,10 +292,19 @@ std::string RVSemChecker::getBaseCasePrecondition(const std::string side_paths[2
 
 std::string RVSemChecker::generateSyncUnrolling(const std::string side_paths[2], const std::string assumptions[2][3])
 {
-	string file_path = createVerificationTask(side_paths, assumptions, SYNC_UNROLLING, "");
-	if (file_path.empty())
-		return "";
-	return rv_commands.run_sync_unrolling_generation(file_path);
+	string file_path = createVerificationTask(side_paths, assumptions, SYNC_UNROLLING, ""); 
+	
+	std::string result = file_path.empty()? "" : rv_commands.run_sync_unrolling_generation(file_path);
+
+	/* When a step case is one iteration before the basecase, the sync unrolling generation might fail (take
+			  for example the 'Dynamic Programing 2' sample where there is a special step case for n==2. 
+			  for n<2 we reach basecase). For this case we want to retry generating the sync
+			  unrolling without blocking the basecase in each frame.*/
+	if (!result.empty() && !result.compare("{\n\t\"side0\" : {},\n\t\"side1\" : {}\n}") == 0)
+		return result;
+
+	file_path = createVerificationTask(side_paths, assumptions, SYNC_UNROLLING, "no block"); // "no block" is quick and dirty but does the trick. It is used to inform createVerificationTask that we should not block the basecases on each frame. Might be a good idea to refactor it later.
+	return file_path.empty() ? "" : rv_commands.run_sync_unrolling_generation(file_path);
 }
 
 
@@ -863,7 +873,7 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 
 
 	if (mode == BASECASE_PRECONDITION || mode == STEPCASE_PROOF || mode == GET_ALL_PATHS || mode == KLEE_SEMANTIC_CHECK) {
-		unrollSide(0, m_current_pair->side_name[0], ren, sync_unrolling, mode,assumptions);
+		unrollSide(0, m_current_pair->side_name[0], ren, sync_unrolling, mode, assumptions);
 		unrollSide(1, m_current_pair->side_name[1], ren, sync_unrolling, mode, assumptions);
 		m_temps.flush();
 		if (!sync_unrolling.empty() && mode == BASECASE_PRECONDITION) {
@@ -880,7 +890,7 @@ std::string RVSemChecker::createVerificationTask(const std::string side_paths[2]
 	}
 	if (mode == SYNC_UNROLLING) {
 		/* This function add everything needed for the sync unrolling file */
-		addSyncUnrollAdjustments(ren, assumptions);
+		addSyncUnrollAdjustments(ren, assumptions,sync_unrolling.empty());
 		m_temps.flush();
 	}
 	unique_ptr<RVUFGen> ufgen = NULL;
@@ -1077,12 +1087,12 @@ void RVSemChecker::blockSide(int side, const std::string& pair_name, RVRenameTre
 }
 
 
-void RVSemChecker::addSyncUnrollAdjustments(RVRenameTree* ren[2], const std::string assumptions[2][3]) {
+void RVSemChecker::addSyncUnrollAdjustments(RVRenameTree* ren[2], const std::string assumptions[2][3], const bool block_base_cases) {
 	RVSyncUnroller* su_finder = new RVSyncUnroller(getRVname(m_current_pair->side_name[0], 0), getRVname(m_current_pair->side_name[1], 1), ren[0]->parsetree, ren[1]->parsetree);
 	FunctionDef* defs[2] = { m_current_pair->side_func[0], m_current_pair->side_func[1] };
 	su_finder->addNonDetRecording(defs);
 	string bc_assumptions[2] = { assumptions[0][BASECASE],assumptions[1][BASECASE] };
-	su_finder->blockBaseCase(bc_assumptions);
+	if(block_base_cases) su_finder->blockBaseCase(bc_assumptions);
 	su_finder->addDepthAndLoc();
 }
 

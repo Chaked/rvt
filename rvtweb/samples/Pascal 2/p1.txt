@@ -1,3 +1,5 @@
+//This is not equivalent.
+
 int p(int n, int m) {
     if (m == 1 || n == 1 || m == n)
         return 1;

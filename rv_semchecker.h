@@ -60,7 +60,7 @@ private:
 
 	void blockSide(int side, const std::string& pair_name, RVRenameTree* ren[2], const FileGenerationMode mode);
 
-	void addSyncUnrollAdjustments(RVRenameTree* ren[2], const std::string assumptions[2][3]);
+	void addSyncUnrollAdjustments(RVRenameTree* ren[2], const std::string assumptions[2][3], const bool block_base_cases);
 
 	void printRecordingArraysAndSize(RVRenameTree* ren[2]);
 
