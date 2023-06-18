@@ -322,7 +322,7 @@
                 appendParams('-klee')
             });
 
-            var secure_server = 'https://rvt.iem.technion.ac.il';
+            var secure_server = 'https://rvt.dds.technion.ac.il';
             var socket = io.connect(secure_server, { secure: true });
 
             socket.on('connect', function () {
