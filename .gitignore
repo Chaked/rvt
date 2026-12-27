@@ -20,3 +20,4 @@ rvt.vcxproj.user
 .idea
 .vs
 cmake-build-debug
+test/

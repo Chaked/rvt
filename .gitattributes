@@ -1,0 +1,16 @@
+/tools/scripts/frama text eol=lf
+/tools/scripts/frama_decode text eol=lf
+/tools/scripts/make_cbmc text eol=lf
+/tools/scripts/my_script text eol=lf
+/tools/scripts/rv_cil text eol=lf
+/tools/scripts/rv_cpp text eol=lf
+/tools/scripts/rv_gcc text eol=lf
+/tools/scripts/rv_minisat text eol=lf
+/tools/scripts/rv_mkdir text eol=lf
+/tools/scripts/rv_outline text eol=lf
+/tools/scripts/rv_outline_type_specific text eol=lf
+/tools/scripts/rv_set text eol=lf
+/tools/scripts/semchk text eol=lf
+"/tools/scripts/semchk - Copy" text eol=lf
+/tools/scripts/semchk_unitrv text eol=lf
+/tools/scripts/summarize text eol=lf
