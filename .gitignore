@@ -21,3 +21,14 @@ rvt.vcxproj.user
 .vs
 cmake-build-debug
 test/
+*.d
+/cbmc_trunk/*
+*.log
+/WSL-GCC-Debug/rvt
+/WSL-GCC-Debug/rv_gram.cpp
+/WSL-GCC-Debug/rv_gram.hpp
+/WSL-GCC-Debug/rv_lexer.cpp
+/WSL-GCC-Debug/isenseconfig/557955625-iconfig.json
+*.txt
+*.make
+*.cmake
