@@ -75,7 +75,7 @@
                 </div>
                 <div class="modal-body">
                     For any questions: <a href="mailto:S.R.J.Saydoff@gmail.com?Subject=RVT issue">S.R.J.Saydoff@gmail.com</a>
-                    or <a href="mailto:ofers@ie.technion.ac.il?Subject=RVT issue">ofers@ie.technion.ac.il</a>.
+                    or <a href="mailto:ofers@technion.ac.il?Subject=RVT issue">ofers@technion.ac.il</a>.
                 </div>
             </div>
         </div>
@@ -322,8 +322,13 @@
                 appendParams('-klee')
             });
 
+<!-- os: this is the original
             var secure_server = 'https://rvt.dds.technion.ac.il';
             var socket = io.connect(secure_server, { secure: true });
+			-->
+			<!-- this is new: suppose to connect straight to the host of the page -->
+			var socket = io();
+			
 
             socket.on('connect', function () {
                 $('#stdout-frame').hide();

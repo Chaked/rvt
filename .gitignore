@@ -32,3 +32,6 @@ test/
 *.txt
 *.make
 *.cmake
+WSL-GCC-Debug/
+tests/
+Production/
