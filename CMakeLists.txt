@@ -68,3 +68,9 @@ add_executable(rvt
   RVTextualUnroller.cpp
   ${FLEX_rv_lexer_OUTPUTS}
   ${BISON_rv_gram_OUTPUTS})
+
+add_custom_command(TARGET rvt POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${PROJECT_SOURCE_DIR}/Production"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+	"$<TARGET_FILE:rvt>" "${PROJECT_SOURCE_DIR}/Production/rvt"
+  VERBATIM)
